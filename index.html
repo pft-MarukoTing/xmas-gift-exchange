@@ -15,17 +15,20 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <script>
-    // 與原本抽座位共用同一個 Firebase 專案，但資料放在新的路徑 ROOT 底下
+    // Firebase 專案：xmas-gift-exchange-62c26（資料放在 ROOT 路徑底下）
     const firebaseConfig = {
-      apiKey: "AIzaSyB1cXKhJ-fZI0aUsce3Q1lonnrD3YpfGow",
-      authDomain: "perfect-table-draw.firebaseapp.com",
-      databaseURL: "https://perfect-table-draw-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "perfect-table-draw",
-      storageBucket: "perfect-table-draw.firebasestorage.app",
-      messagingSenderId: "57680874991",
-      appId: "1:57680874991:web:c83ad46fd6ad46d4aa7a1a",
+      apiKey: "AIzaSyAWvCyfHdO-mj7cHxCfjGQNLWXB6ZIyKqY",
+      authDomain: "xmas-gift-exchange-62c26.firebaseapp.com",
+      databaseURL: "https://xmas-gift-exchange-62c26-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "xmas-gift-exchange-62c26",
+      storageBucket: "xmas-gift-exchange-62c26.firebasestorage.app",
+      messagingSenderId: "325401073159",
+      appId: "1:325401073159:web:2f204d0002dad8ef7cfca2",
     };
     const ROOT = 'xmas-gift-2026';
+    // 主辦方只要輸入數字密碼：背後用這個固定帳號登入 Firebase，密碼就是那串數字。
+    // 在 Firebase Authentication 建立這個 Email 的使用者，密碼設成你要的數字（至少 6 位）。
+    const ADMIN_EMAIL = 'admin@example.com';
   </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -159,7 +162,7 @@
     .step-arrow { color: var(--gold); margin-top: 32px; flex-shrink: 0; }
     /* 貼齊底部（內容不夠長時被推到最下面，緊貼分頁列）；上緣淡出到底色 */
     .footer-art { display: block; width: 100%; mix-blend-mode: multiply; margin-top: auto; padding-top: 4px;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40%); mask-image: linear-gradient(to bottom, transparent 0, #000 40%); }
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%); mask-image: linear-gradient(to bottom, transparent 0, #000 28%); }
 
     /* result */
     .result { text-align: center; padding: 22px 16px 20px; overflow: hidden; }
@@ -218,6 +221,7 @@
     .field label { display: block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
     .field input, .field textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; background: #fff; }
     .field input:focus, .field textarea:focus { border-color: var(--red); }
+    .field .pin-input { text-align: center; font-size: 24px; letter-spacing: 8px; padding: 12px; }
     .field textarea { min-height: 220px; line-height: 1.6; resize: vertical; }
 
     /* drawing animation */
@@ -379,6 +383,8 @@ function createFirebaseBackend() {
       'meta/drawIds': Object.fromEntries(Object.keys(pairs).map(k => [k, true])), 'meta/pairedAt': Date.now() }),
     clearPairs: () => r().update({ pairs: null, claims: null, userClaims: null, 'meta/open': false, 'meta/drawIds': null }),
     resetPerson: (id, uid) => r().update({ ['claims/' + id]: null, ['userClaims/' + uid]: null }),
+    // 測試用：清空報名、配對、抽籤紀錄，保留名單和活動設定
+    resetActivity: () => r().update({ rsvp: null, rsvpUsers: null, pairs: null, claims: null, userClaims: null, meta: null }),
   };
 }
 
@@ -416,7 +422,7 @@ function createDemoBackend() {
       if (!(d.meta || {}).rsvpOpen || (cur && cur.uid !== u) || (mine && mine !== pid)) { const e = new Error('taken'); e.code = 'taken'; throw e; }
       d.rsvp[pid] = { uid: u, join, at: Date.now() }; d.rsvpUsers[u] = pid; save(d);
     },
-    async adminSignIn(email, pw) { if (pw !== 'demo') throw new Error('wrong'); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); },
+    async adminSignIn(email, pw) { if (pw !== '123456') throw new Error('wrong'); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); },
     async adminSignOut() { admin = false; sessionStorage.removeItem('xmas-demo-admin'); authCb && authCb(me()); },
     async isAdmin(u) { return u === 'demo-admin'; },
     watchAdmin(cb) { return sub(() => { const d = load(); cb({ claims: d.claims || {}, pairs: d.pairs || {}, rsvp: d.rsvp || {} }); }); },
@@ -429,6 +435,7 @@ function createDemoBackend() {
       d.meta = { ...(d.meta || {}), open: true, rsvpOpen: false, drawIds: Object.fromEntries(Object.keys(pairs).map(k => [k, true])), pairedAt: Date.now() }; save(d); },
     async clearPairs() { const d = load(); Object.assign(d, { pairs: {}, claims: {}, userClaims: {} }); d.meta = { ...(d.meta || {}), open: false, drawIds: null }; save(d); },
     async resetPerson(id, u) { const d = load(); delete (d.claims || {})[id]; delete (d.userClaims || {})[u]; save(d); },
+    async resetActivity() { const d = load(); ['rsvp', 'rsvpUsers', 'pairs', 'claims', 'userClaims'].forEach(k => delete d[k]); d.meta = {}; save(d); },
     switchDevice() { localStorage.removeItem('xmas-demo-uid'); location.reload(); },
     resetAll() { localStorage.removeItem(KEY); localStorage.removeItem('xmas-demo-uid'); sessionStorage.removeItem('xmas-demo-admin'); location.reload(); },
   };
@@ -475,7 +482,7 @@ function Hero({ onTitleTap, phase }) {
 
 function ProcessCard() {
   const steps = [
-    { img: 'step1', t: '找到名字', d: '輸入本名或綽號\n點選你自己' },
+    { img: 'step1', t: '找到名字', d: '找到你的名字\n點選你自己' },
     { img: 'step2', t: '開始抽名字', d: '點擊按鈕\n進行抽籤' },
     { img: 'step3', t: '查看結果', d: '查看你要\n送禮的對象' },
   ];
@@ -516,7 +523,7 @@ function NameSearch({ people, picked, onPick }) {
     <div className="search-wrap">
       <div className="search-box">
         {Icon.user}
-        <input value={q} placeholder="點這裡選名字，或輸入姓名 / 暱稱" onChange={e => setQ(e.target.value)}
+        <input value={q} placeholder="點這裡選名字，或輸入英文 / 中文名" onChange={e => setQ(e.target.value)}
           onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} />
       </div>
       {focus && (
@@ -526,7 +533,7 @@ function NameSearch({ people, picked, onPick }) {
               <span className="suggest-name">{p.name}</span>
               {aliasText(p) && <span className="suggest-alias">{aliasText(p)}</span>}
             </button>
-          )) : <div className="suggest-empty">名單裡找不到「{q.trim()}」<br/>換個寫法試試（本名、綽號、英文名），或聯絡主辦方。</div>}
+          )) : <div className="suggest-empty">名單裡找不到「{q.trim()}」<br/>試試英文名或中文名，都找不到請聯絡主辦方。</div>}
         </div>
       )}
     </div>
@@ -668,7 +675,7 @@ function RulesTab({ settings }) {
       <div className="card">
         <div className="section-h">常見問題</div>
         <ol className="rule-list">
-          <li>找不到自己的名字？試試本名、綽號或英文名；都找不到請聯絡主辦方。</li>
+          <li>找不到自己的名字？試試英文名或中文名；都找不到請聯絡主辦方。</li>
           <li>名字被別人先抽走了、換了手機或清除了瀏覽器資料，看不到結果？請找主辦方幫你重設。</li>
         </ol>
       </div>
@@ -680,27 +687,31 @@ function RulesTab({ settings }) {
 
 /* ════════════════ Admin ════════════════ */
 function AdminLogin({ onDone, onCancel }) {
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
+  const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
+  useEffect(() => { setTimeout(() => inputRef.current && inputRef.current.focus(), 80); }, []);
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api.adminSignIn(email.trim(), pw); onDone(); }
-    catch (x) { setErr('登入失敗，請確認帳號密碼'); }
+    try { await api.adminSignIn(ADMIN_EMAIL, pin); onDone(); }
+    catch (x) {
+      setErr(x && x.code === 'auth/too-many-requests' ? '嘗試太多次，請稍等幾分鐘再試' : '密碼錯誤');
+      setPin('');
+    }
     finally { setBusy(false); }
   }
   return (
     <div className="overlay" onClick={onCancel}>
       <form className="modal" onClick={e => e.stopPropagation()} onSubmit={submit}>
-        <h3>主辦方登入</h3>
-        {api.mode === 'demo' && <p>預覽模式：任意帳號，密碼輸入 demo</p>}
-        <div className="field"><label>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></div>
-        <div className="field"><label>密碼</label><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="current-password" required /></div>
+        <h3>🔒 主辦方登入</h3>
+        <p>{api.mode === 'demo' ? '預覽模式：密碼是 123456' : '請輸入主辦方密碼'}</p>
+        <div className="field"><input ref={inputRef} className="pin-input" type="password" inputMode="numeric" pattern="[0-9]*"
+          autoComplete="current-password" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} placeholder="••••••" required /></div>
         {err && <div className="error-msg">{err}</div>}
         <div className="btn-row">
           <button type="button" className="btn ghost" onClick={onCancel}>取消</button>
-          <button type="submit" className="btn primary" disabled={busy}>{busy ? '登入中…' : '登入'}</button>
+          <button type="submit" className="btn primary" disabled={busy || pin.length < 6}>{busy ? '登入中…' : '登入'}</button>
         </div>
       </form>
     </div>
@@ -734,6 +745,11 @@ function AdminPanel({ pub, onClose, onSignOut }) {
   async function clearAll() {
     if (!confirm('清除配對並關閉抽籤？所有人的結果都會消失。')) return;
     try { await api.clearPairs(); } catch (e) { alert('清除失敗：' + e.message); }
+  }
+  async function resetActivity() {
+    if (!confirm('清空所有人的報名、配對和抽籤紀錄？\n名單和活動設定會保留。這個動作無法復原。')) return;
+    try { await api.resetActivity(); alert('已清空。大家重新整理頁面後就會回到一開始的狀態。'); }
+    catch (e) { alert('清空失敗：' + e.message); }
   }
   async function reset(id) {
     if (!confirm(`重設「${people[id]?.name}」？他可以重新用任一支手機進來看結果（配對對象不變）。`)) return;
@@ -791,10 +807,14 @@ function AdminPanel({ pub, onClose, onSignOut }) {
         {tab === 'rsvp' && <RsvpAdmin people={people} rsvp={rsvp} rsvpOpen={!!(pub.meta || {}).rsvpOpen} hasPairs={hasPairs} />}
         {tab === 'list' && <ListEditor people={people} hasPairs={hasPairs} />}
         {tab === 'settings' && <SettingsEditor settings={{ ...DEFAULT_SETTINGS, ...pub.settings }} />}
-        {api.mode === 'demo' && (
-          <div className="card"><div className="help">預覽模式工具</div>
-            <div className="btn-row" style={{ marginTop: 8 }}><button className="btn ghost" onClick={api.resetAll}>清空預覽資料</button></div></div>
-        )}
+        <div className="card">
+          <div className="section-h">🧪 測試工具</div>
+          <div className="help">清空所有人的<b>報名、配對和抽籤紀錄</b>，回到一開始的狀態。名單和活動設定會保留。正式開放前測試完記得按一次。</div>
+          <div className="btn-row" style={{ marginTop: 8 }}>
+            <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={resetActivity}>清空報名和抽籤紀錄</button>
+          </div>
+          {api.mode === 'demo' && <div className="btn-row"><button className="btn ghost" onClick={api.resetAll}>連名單一起清空（預覽模式）</button></div>}
+        </div>
       </div>
     </div>
   );

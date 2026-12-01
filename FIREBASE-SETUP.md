@@ -1,15 +1,18 @@
 # 聖誕交換禮物：Firebase 設定步驟
 
-頁面：`index.html`。網址加 `?demo` 是預覽模式，資料只存在自己電腦，不用設定 Firebase。
-正式使用前，請在 [Firebase Console](https://console.firebase.google.com/) 的 **perfect-table-draw** 專案完成以下設定（約 10 分鐘）。
+頁面：`index.html`。網址加 `?demo` 是預覽模式，資料只存在自己電腦，不用設定 Firebase（後台密碼 `123456`）。
+正式使用前，請在 [Firebase Console](https://console.firebase.google.com/) 的 **xmas-gift-exchange-62c26** 專案完成以下設定（約 10 分鐘）。
 
 ## 1. 開啟登入方式
 Build → Authentication → Sign-in method，啟用：
 - **匿名（Anonymous）**：參加者用。每支手機會自動拿到一個身分，抽過的名字會綁在這個身分上。
-- **電子郵件/密碼（Email/Password）**：主辦方用。
+- **電子郵件/密碼（Email/Password）**：主辦方用（實際登入時只輸入數字密碼）。
 
-## 2. 建立主辦方帳號
-Authentication → Users → Add user，輸入主辦方 Email 和密碼。
+## 2. 建立主辦方帳號（數字密碼）
+主辦方登入時只要輸入一串數字密碼，背後是用一個固定帳號登入。
+Authentication → Users → Add user：
+- Email：`admin@example.com`（照打就好，不會寄信）
+- 密碼：你要的數字密碼，**至少 6 位**，建議 8 位
 建好後複製該使用者的 **User UID**。
 
 ## 3. 把主辦方加進 admins
@@ -25,9 +28,6 @@ xmas-gift-2026
 
 ## 4. 貼上安全規則
 Realtime Database → Rules，把 `database.rules.json` 的內容整份貼上，按「發布」。
-
-> 規則裡保留了舊的抽座位路徑 `perfect-table-draw-v2`（照舊公開讀寫），讓舊頁面繼續能用。
-> 發布前請先看一下目前的規則，如果有其他路徑在用，記得一起保留。
 
 這份規則確保：
 - 名單、活動設定：大家都能讀，只有主辦方能改。

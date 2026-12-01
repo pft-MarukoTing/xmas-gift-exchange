@@ -1,9 +1,5 @@
 {
   "rules": {
-    "perfect-table-draw-v2": {
-      ".read": true,
-      ".write": true
-    },
     "xmas-gift-2026": {
       "admins": {
         "$uid": {
