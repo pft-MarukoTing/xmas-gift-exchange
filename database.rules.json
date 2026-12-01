@@ -1,0 +1,67 @@
+{
+  "rules": {
+    "perfect-table-draw-v2": {
+      ".read": true,
+      ".write": true
+    },
+    "xmas-gift-2026": {
+      "admins": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid"
+        }
+      },
+      "participants": {
+        ".read": true,
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()"
+      },
+      "settings": {
+        ".read": true,
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()"
+      },
+      "meta": {
+        ".read": true,
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()"
+      },
+      "pairs": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$pid": {
+          ".read": "auth != null && root.child('xmas-gift-2026/claims/' + $pid).val() === auth.uid"
+        }
+      },
+      "claims": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$pid": {
+          ".read": "auth != null && data.val() === auth.uid",
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('xmas-gift-2026/pairs/' + $pid).exists() && !root.child('xmas-gift-2026/userClaims/' + auth.uid).exists()"
+        }
+      },
+      "userClaims": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('xmas-gift-2026/claims/' + newData.val()).val() === auth.uid"
+        }
+      },
+      "rsvp": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$pid": {
+          ".read": "auth != null && data.child('uid').val() === auth.uid",
+          ".write": "auth != null && root.child('xmas-gift-2026/meta/rsvpOpen').val() === true && root.child('xmas-gift-2026/participants/' + $pid).exists() && newData.child('uid').val() === auth.uid && (!data.exists() || data.child('uid').val() === auth.uid) && (!root.child('xmas-gift-2026/rsvpUsers/' + auth.uid).exists() || root.child('xmas-gift-2026/rsvpUsers/' + auth.uid).val() === $pid)",
+          ".validate": "newData.hasChildren(['uid', 'join']) && newData.child('join').isBoolean()"
+        }
+      },
+      "rsvpUsers": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('xmas-gift-2026/rsvp/' + newData.val() + '/uid').val() === auth.uid"
+        }
+      }
+    }
+  }
+}

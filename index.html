@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="交換禮物">
+  <title>聖誕交換禮物</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Serif+TC:wght@700;900&display=swap" rel="stylesheet">
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script>
+    // 與原本抽座位共用同一個 Firebase 專案，但資料放在新的路徑 ROOT 底下
+    const firebaseConfig = {
+      apiKey: "AIzaSyB1cXKhJ-fZI0aUsce3Q1lonnrD3YpfGow",
+      authDomain: "perfect-table-draw.firebaseapp.com",
+      databaseURL: "https://perfect-table-draw-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "perfect-table-draw",
+      storageBucket: "perfect-table-draw.firebasestorage.app",
+      messagingSenderId: "57680874991",
+      appId: "1:57680874991:web:c83ad46fd6ad46d4aa7a1a",
+    };
+    const ROOT = 'xmas-gift-2026';
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #FBF6F0;
+      --card: #FFFFFF;
+      --red: #B3262E;
+      --red-dark: #8E1F24;
+      --red-soft: #FBE9E7;
+      --green: #1F5B3A;
+      --gold: #C9A15B;
+      --gold-soft: #F4E7CF;
+      --ink: #2B2321;
+      --ink-2: #6B5F5A;
+      --line: #EADFD3;
+      --chip: #F5EEE6;
+      --shadow: 0 6px 24px rgba(120, 70, 40, .08);
+    }
+    html, body { height: 100%; }
+    body {
+      font-family: 'Noto Sans TC', -apple-system, sans-serif;
+      background: #E9E1D8; color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+    input, textarea { font-family: inherit; }
+    #root { height: 100%; }
+    .app {
+      max-width: 480px; margin: 0 auto; height: 100%;
+      background: var(--bg); display: flex; flex-direction: column; position: relative;
+      overflow: hidden;
+    }
+    .tab-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
+    .tab-content > * { flex-shrink: 0; }
+    /* 圖片四周淡出到底色：兩個方向的漸層遮罩取交集 */
+
+    /* ── Hero ── */
+    .hero { position: relative; height: 176px; overflow: hidden;
+      background: linear-gradient(180deg, #F7EDE2 0%, var(--bg) 100%); }
+    .hero-deco { position: absolute; left: 0; top: 0; width: 120px; mix-blend-mode: multiply; pointer-events: none;
+      -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 35%, transparent 100%);
+      mask-image: linear-gradient(to right, #000 40%, transparent 100%), linear-gradient(to bottom, #000 35%, transparent 100%);
+      -webkit-mask-composite: source-in; mask-composite: intersect; }
+    .hero-art  { position: absolute; right: 0; top: 0; height: 176px; mix-blend-mode: multiply; pointer-events: none;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30%), linear-gradient(to bottom, #000 75%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 30%), linear-gradient(to bottom, #000 75%, transparent 100%);
+      -webkit-mask-composite: source-in; mask-composite: intersect; }
+    .hero-text { position: absolute; left: 20px; top: 58px; width: calc(100% - 214px); min-width: 140px; z-index: 1; }
+    .hero-title { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 25px; line-height: 1.2;
+      color: var(--red-dark); letter-spacing: .5px; user-select: none; }
+    .hero-sub { font-size: 12px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+
+    /* ── Cards ── */
+    .card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
+      margin: 0 14px 14px; padding: 18px 16px; position: relative; }
+    .card.first { margin-top: -6px; }
+
+    /* name search */
+    .search-wrap { position: relative; }
+    .search-box { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px;
+      border: 1.5px solid var(--red); border-radius: 14px; background: #fff; }
+    .search-box svg { flex-shrink: 0; color: var(--ink-2); }
+    .search-box input { flex: 1; border: none; outline: none; font-size: 16px; background: transparent; color: var(--ink); min-width: 0; }
+    .search-box input::placeholder { color: #B4A89F; }
+    .suggest { position: absolute; left: 0; right: 0; top: 56px; z-index: 20; background: #fff;
+      border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.12);
+      max-height: 260px; overflow-y: auto; }
+    .suggest-item { width: 100%; text-align: left; padding: 12px 14px; border-bottom: 1px solid #F3ECE5;
+      display: flex; align-items: baseline; gap: 8px; }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:active, .suggest-item:hover { background: var(--red-soft); }
+    .suggest-name { font-weight: 700; font-size: 15px; }
+    .suggest-alias { font-size: 12px; color: var(--ink-2); }
+    .suggest-empty { padding: 14px; font-size: 13px; color: var(--ink-2); line-height: 1.6; }
+    .picked { display: flex; align-items: center; justify-content: space-between; height: 50px; padding: 0 8px 0 14px;
+      border: 1.5px solid var(--green); border-radius: 14px; background: #F1F7F3; }
+    .picked-name { font-weight: 700; font-size: 16px; color: var(--green); }
+    .picked-name small { font-weight: 400; font-size: 12px; color: var(--ink-2); margin-left: 6px; }
+    .picked-clear { font-size: 13px; color: var(--ink-2); padding: 8px 10px; }
+
+    .rules-row { display: flex; align-items: center; gap: 8px; margin: 16px 2px 10px; font-weight: 700; font-size: 15px; }
+    .rules-row svg { color: var(--red); }
+    .rules-link { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--red); }
+    .agree { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px;
+      background: var(--chip); border: 1px solid var(--line); font-size: 14px; color: var(--ink); width: 100%; text-align: left; }
+    .agree.on { background: #F1F7F3; border-color: #BFD8C8; }
+    .checkbox { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #BBAFA5; background: #fff;
+      display: grid; place-items: center; flex-shrink: 0; }
+    .agree.on .checkbox { background: var(--green); border-color: var(--green); color: #fff; }
+
+    .draw-btn { position: relative; width: 100%; height: 60px; margin-top: 18px; border-radius: 30px;
+      background: linear-gradient(180deg, #C8323A 0%, #A3222A 100%); color: #fff; font-size: 20px; font-weight: 900; letter-spacing: 2px;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      box-shadow: 0 0 0 3px var(--gold-soft), 0 0 0 4px #E3C996, 0 8px 18px rgba(163,34,42,.3); }
+    .draw-btn::before { /* snow cap */
+      content: ''; position: absolute; left: 10%; right: 10%; top: -3px; height: 9px; border-radius: 0 0 10px 10px;
+      background: #fff; opacity: .95; }
+    .holly { position: absolute; left: -4px; top: 6px; width: 46px; mix-blend-mode: multiply; pointer-events: none;
+      -webkit-mask-image: radial-gradient(circle, #000 55%, transparent 72%); mask-image: radial-gradient(circle, #000 55%, transparent 72%); }
+    .draw-btn:disabled { filter: grayscale(.85); opacity: .55; cursor: not-allowed; }
+    .hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
+    .error-msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FDECEC; color: var(--red-dark); font-size: 13px; line-height: 1.6; }
+    .rsvp-title { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 20px; color: var(--red-dark); text-align: center; }
+    .rsvp-sub { font-size: 13px; color: var(--ink-2); text-align: center; margin: 6px 0 16px; }
+    .rsvp-sub b { color: var(--ink); }
+    .rsvp-btns { display: flex; gap: 10px; margin-top: 16px; }
+    .rsvp-btns .btn { height: 52px; font-size: 16px; }
+    .rsvp-status { display: inline-block; margin: 6px auto 12px; padding: 12px 26px; border-radius: 14px; font-size: 20px; font-weight: 900; }
+    .rsvp-status.yes { background: #E3F1E8; color: var(--green); }
+    .rsvp-status.no { background: var(--chip); color: var(--ink-2); }
+    .rsvp-change { display: block; margin: 14px auto 0; font-size: 13px; color: var(--ink-2); text-decoration: underline; }
+    .closed-msg { text-align: center; padding: 18px 8px 6px; color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+    .closed-msg b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+
+    /* process */
+    .ribbon-wrap { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .ribbon-line { flex: 1; height: 1px; background: var(--line); }
+    .ribbon { background: var(--green); color: #fff; font-weight: 700; letter-spacing: 3px; font-size: 16px;
+      padding: 7px 22px; border-radius: 6px; position: relative; box-shadow: 0 3px 0 #164430; }
+    .ribbon::before, .ribbon::after { content: ''; position: absolute; top: 6px; border: 13px solid #174A31; z-index: -1; }
+    .ribbon::before { left: -14px; border-left-color: transparent; }
+    .ribbon::after { right: -14px; border-right-color: transparent; }
+    .steps { display: flex; align-items: flex-start; justify-content: space-between; }
+    .step { flex: 1; text-align: center; }
+    .step-img-wrap { position: relative; width: 84px; margin: 0 auto; }
+    .step-img { width: 84px; height: 84px; border-radius: 50%; mix-blend-mode: multiply; display: block; }
+    .step-no { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 20px; height: 20px; border-radius: 50%;
+      background: var(--gold); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
+    .step-title { font-weight: 900; font-size: 14px; margin-top: 8px; }
+    .step-desc { font-size: 11.5px; color: var(--ink-2); line-height: 1.5; margin-top: 3px; }
+    .step-arrow { color: var(--gold); margin-top: 32px; flex-shrink: 0; }
+    /* 貼齊底部（內容不夠長時被推到最下面，緊貼分頁列）；上緣淡出到底色 */
+    .footer-art { display: block; width: 100%; mix-blend-mode: multiply; margin-top: auto; padding-top: 4px;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40%); mask-image: linear-gradient(to bottom, transparent 0, #000 40%); }
+
+    /* result */
+    .result { text-align: center; padding: 22px 16px 20px; overflow: hidden; }
+    .result-label { font-size: 14px; color: var(--ink-2); }
+    .result-from { font-size: 13px; color: var(--ink-2); margin-bottom: 14px; }
+    .result-from b { color: var(--ink); }
+    .result-tag { display: inline-block; margin: 12px auto 4px; padding: 18px 30px 16px; border-radius: 16px;
+      background: linear-gradient(180deg, #FFF9F1, #F8ECD9); border: 2px dashed var(--gold); position: relative; min-width: 200px; }
+    .result-tag::before { content: ''; position: absolute; top: -9px; left: 50%; transform: translateX(-50%);
+      width: 14px; height: 14px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 3px #fff; }
+    .result-name { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 36px; color: var(--red-dark); line-height: 1.2; }
+    .result-alias { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+    .result-info { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; text-align: left; }
+    .info-box { background: var(--chip); border-radius: 12px; padding: 10px 12px; }
+    .info-box.wide { grid-column: 1 / -1; }
+    .info-k { font-size: 11.5px; color: var(--ink-2); }
+    .info-v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .reason-tip { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #FFF6E5; border: 1px solid #F1DDB4;
+      font-size: 13px; line-height: 1.6; color: var(--ink); text-align: left; }
+    .reason-tip b { color: var(--red-dark); }
+    .secret { margin-top: 14px; font-size: 13px; color: var(--green); font-weight: 500; }
+
+    /* rules tab */
+    .page-title { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 22px; color: var(--red-dark); padding: 22px 20px 12px; }
+    .budget { text-align: center; padding: 20px 16px; background: linear-gradient(180deg, #C8323A, #A3222A); color: #fff; }
+    .budget .k { font-size: 13px; opacity: .85; }
+    .budget .v { font-size: 34px; font-weight: 900; letter-spacing: 1px; margin-top: 4px; }
+    .budget .v small { font-size: 16px; font-weight: 700; margin-right: 4px; }
+    .rule-list { list-style: none; counter-reset: r; }
+    .rule-list li { counter-increment: r; position: relative; padding: 10px 0 10px 34px; border-bottom: 1px solid #F3ECE5; font-size: 14px; line-height: 1.65; }
+    .rule-list li:last-child { border-bottom: none; }
+    .rule-list li::before { content: counter(r); position: absolute; left: 0; top: 11px; width: 22px; height: 22px; border-radius: 50%;
+      background: var(--red-soft); color: var(--red); font-weight: 700; font-size: 12px; display: grid; place-items: center; }
+    .rule-list b { color: var(--red-dark); }
+    .section-h { font-weight: 900; font-size: 16px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+    .notes { font-size: 14px; line-height: 1.7; white-space: pre-wrap; color: var(--ink); }
+
+    /* tab bar */
+    .tab-bar { display: flex; background: #fff; border-top: 1px solid var(--line); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); }
+    .tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: 12px; color: #8A7E77; font-size: 12px; font-weight: 700; }
+    .tab-btn.active { color: var(--red); background: var(--red-soft); }
+
+    /* modal */
+    .overlay { position: fixed; inset: 0; background: rgba(40,20,15,.45); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .modal { background: #fff; border-radius: 20px; width: 100%; max-width: 360px; padding: 24px 20px 18px; text-align: center; }
+    .modal h3 { font-size: 18px; font-weight: 900; }
+    .modal p { font-size: 14px; color: var(--ink-2); margin-top: 8px; line-height: 1.6; }
+    .modal .big { font-family: 'Noto Serif TC', serif; font-size: 28px; font-weight: 900; color: var(--red-dark); margin: 12px 0 2px; }
+    .btn-row { display: flex; gap: 10px; margin-top: 20px; }
+    .btn { flex: 1; height: 46px; border-radius: 23px; font-size: 15px; font-weight: 700; }
+    .btn.primary { background: var(--red); color: #fff; }
+    .btn.ghost { background: var(--chip); color: var(--ink); }
+    .btn.green { background: var(--green); color: #fff; }
+    .btn:disabled { opacity: .5; }
+    .field { text-align: left; margin-top: 12px; }
+    .field label { display: block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+    .field input, .field textarea { width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; outline: none; background: #fff; }
+    .field input:focus, .field textarea:focus { border-color: var(--red); }
+    .field textarea { min-height: 220px; line-height: 1.6; resize: vertical; }
+
+    /* drawing animation */
+    .drawing { position: absolute; inset: 0; z-index: 60; background: rgba(251,246,240,.96); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+    .drawing img { width: 180px; height: 180px; border-radius: 50%; mix-blend-mode: multiply; animation: shake .5s ease-in-out infinite; }
+    .drawing div { font-weight: 900; font-size: 18px; color: var(--red-dark); letter-spacing: 2px; }
+    @keyframes shake { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-8deg) translateY(-4px) } 75% { transform: rotate(8deg) translateY(-4px) } }
+
+    .confetti-layer { position: absolute; inset: 0; pointer-events: none; z-index: 70; overflow: hidden; }
+    .cp { position: absolute; top: -20px; animation-name: fall; animation-timing-function: ease-in; animation-fill-mode: forwards; }
+    @keyframes fall { to { transform: translateY(110vh) rotate(540deg); opacity: .7; } }
+
+    /* admin */
+    .admin { position: absolute; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; }
+    .admin-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 10px; background: #fff; border-bottom: 1px solid var(--line); }
+    .admin-head h2 { font-size: 17px; font-weight: 900; }
+    .admin-tabs { display: flex; gap: 6px; padding: 10px 14px; background: #fff; border-bottom: 1px solid var(--line); }
+    .admin-tab { padding: 7px 14px; border-radius: 16px; font-size: 13.5px; font-weight: 700; color: var(--ink-2); background: var(--chip); }
+    .admin-tab.active { background: var(--red); color: #fff; }
+    .admin-body { flex: 1; overflow-y: auto; padding: 14px 0 30px; }
+    .stat-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .stat { flex: 1; background: var(--chip); border-radius: 12px; padding: 10px; text-align: center; }
+    .stat b { display: block; font-size: 22px; }
+    .stat span { font-size: 12px; color: var(--ink-2); }
+    .pair-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid #F3ECE5; font-size: 14px; }
+    .pair-row:last-child { border-bottom: none; }
+    .pair-row .from, .pair-row .to { flex: 1; font-weight: 700; min-width: 0; }
+    .pair-row .to { color: var(--red-dark); }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 700; white-space: nowrap; }
+    .badge.done { background: #E3F1E8; color: var(--green); }
+    .badge.wait { background: var(--chip); color: var(--ink-2); }
+    .mini-btn { font-size: 12px; padding: 4px 10px; border-radius: 10px; background: var(--red-soft); color: var(--red); font-weight: 700; }
+    .help { font-size: 12.5px; color: var(--ink-2); line-height: 1.6; margin-top: 8px; }
+    .ok-msg { margin-top: 10px; font-size: 13px; color: var(--green); font-weight: 700; }
+    .demo-bar { background: #FFF4CC; color: #7A5B00; font-size: 12px; text-align: center; padding: 6px 10px; }
+    .demo-bar button { text-decoration: underline; font-size: 12px; color: inherit; margin-left: 6px; }
+    .db-banner { background: #FDECEC; color: var(--red-dark); font-size: 12.5px; text-align: center; padding: 8px 10px; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef } = React;
+
+const DEMO = new URLSearchParams(location.search).has('demo');
+const ART = 'image/xmas';
+const TAP_NEEDED = 5, TAP_WINDOW = 2500;
+const DEFAULT_SETTINGS = {
+  budgetMin: 600, budgetMax: 800,
+  exchangeDate: '12/18（五）14:30–16:30',
+  exchangeLocation: 'Estée Lauder',
+  rsvpDeadline: '12/2（三）下班前',
+  drawStart: '12/4（五）',
+  notes: '',
+};
+const CONFETTI_C = ['#B3262E', '#1F5B3A', '#C9A15B', '#E8B4B8', '#FFFFFF', '#E25B45'];
+
+/* ════════════════ Helpers ════════════════ */
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// 排成一個大圈 A→B→C→…→A：保證沒人抽到自己，3 人以上也不會互抽
+function makePairs(ids) {
+  const order = shuffle([...ids]);
+  const pairs = {};
+  order.forEach((id, i) => { pairs[id] = { to: order[(i + 1) % order.length] }; });
+  return pairs;
+}
+const norm = s => (s || '').toLowerCase().replace(/\s+/g, '');
+function matchPeople(people, q) {
+  const n = norm(q);
+  if (!n) return [];
+  return people.filter(p => norm(p.name).includes(n) || (p.aliases || []).some(a => norm(a).includes(n))).slice(0, 8);
+}
+function aliasText(p) { return p && p.aliases && p.aliases.length ? p.aliases.join('、') : ''; }
+function newId() { return 'p' + Math.random().toString(36).slice(2, 9); }
+// 名單文字 ⇄ 物件。每行：本名, 綽號1, 綽號2
+function parseList(text, existing) {
+  const byName = {};
+  Object.entries(existing || {}).forEach(([id, p]) => { byName[p.name] = id; });
+  const out = {};
+  text.split('\n').map(l => l.trim()).filter(Boolean).forEach(line => {
+    const parts = line.split(/[,，、\/]/).map(s => s.trim()).filter(Boolean);
+    if (!parts.length) return;
+    const name = parts[0];
+    const id = byName[name] || newId();
+    if (out[id]) return; // 重複名字只留一個
+    out[id] = { name, aliases: parts.slice(1) };
+  });
+  return out;
+}
+function listToText(participants) {
+  return Object.values(participants || {}).map(p => [p.name, ...(p.aliases || [])].join(', ')).join('\n');
+}
+
+/* ════════════════ Backends ════════════════
+   兩種後端提供一樣的介面：
+   - Firebase：正式使用。安全規則讓一般人只能讀到自己的配對。
+   - Demo（網址加 ?demo）：資料存在這台電腦的 localStorage，用來預覽畫面。 */
+function createFirebaseBackend() {
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth(), db = firebase.database();
+  const r = p => db.ref(ROOT + (p ? '/' + p : ''));
+  const watch = (ref, cb, onErr) => { const h = ref.on('value', s => cb(s.val()), onErr); return () => ref.off('value', h); };
+  return {
+    mode: 'firebase',
+    onAuth(cb, onErr) {
+      return auth.onAuthStateChanged(u => {
+        if (!u) { auth.signInAnonymously().catch(onErr); return; }
+        cb({ uid: u.uid, isAnonymous: u.isAnonymous, email: u.email });
+      });
+    },
+    watchPublic(cb, onErr) {
+      const st = { participants: {}, settings: {}, meta: {} };
+      const offs = ['participants', 'settings', 'meta'].map(k => watch(r(k), v => { st[k] = v || {}; cb({ ...st }); }, onErr));
+      return () => offs.forEach(f => f());
+    },
+    async getMyClaim(uid) {
+      const v = (await r('userClaims/' + uid).once('value')).val();
+      if (v) return v;
+      // 補救：claims 寫成功但 userClaims 沒寫到（例如網路中斷）
+      const stash = localStorage.getItem('xmas-claim-' + uid);
+      if (stash) {
+        try { await r('pairs/' + stash).once('value'); await r('userClaims/' + uid).set(stash); return stash; } catch (e) {}
+      }
+      return null;
+    },
+    async claim(id, uid) {
+      try { await r('claims/' + id).set(uid); }
+      catch (e) { const err = new Error('taken'); err.code = 'taken'; throw err; }
+      localStorage.setItem('xmas-claim-' + uid, id);
+      await r('userClaims/' + uid).set(id);
+    },
+    async getPair(id) { return (await r('pairs/' + id).once('value')).val(); },
+    // 報名：rsvp/{名單id} = { uid, join, at }；rsvpUsers/{uid} = 名單id（一支手機只能幫一個名字報名）
+    async getMyRsvp(uid) {
+      const pid = (await r('rsvpUsers/' + uid).once('value')).val();
+      if (!pid) return null;
+      const v = (await r('rsvp/' + pid).once('value')).val();
+      return v ? { pid, join: !!v.join } : null;
+    },
+    async setRsvp(pid, uid, join) {
+      try { await r('rsvp/' + pid).set({ uid, join, at: Date.now() }); }
+      catch (e) { const err = new Error('taken'); err.code = 'taken'; throw err; }
+      try { await r('rsvpUsers/' + uid).set(pid); } catch (e) { /* 已經寫過（改選項時） */ }
+    },
+    async adminSignIn(email, pw) { await auth.signInWithEmailAndPassword(email, pw); },
+    async adminSignOut() { await auth.signOut(); },
+    async isAdmin(uid) { try { return !!(await r('admins/' + uid).once('value')).val(); } catch (e) { return false; } },
+    watchAdmin(cb, onErr) {
+      const st = { claims: {}, pairs: {}, rsvp: {} };
+      const offs = ['claims', 'pairs', 'rsvp'].map(k => watch(r(k), v => { st[k] = v || {}; cb({ ...st }); }, onErr));
+      return () => offs.forEach(f => f());
+    },
+    saveParticipants: v => r('participants').set(v),
+    saveSettings: v => r('settings').set(v),
+    setRsvpOpen: open => r('meta/rsvpOpen').set(open),
+    adminSetRsvp: (pid, join) => r('rsvp/' + pid).set({ uid: 'admin', join, at: Date.now() }),
+    resetRsvp: (pid, uid) => r().update({ ['rsvp/' + pid]: null, ...(uid && uid !== 'admin' ? { ['rsvpUsers/' + uid]: null } : {}) }),
+    setPairs: pairs => r().update({ pairs, claims: null, userClaims: null, 'meta/open': true, 'meta/rsvpOpen': false,
+      'meta/drawIds': Object.fromEntries(Object.keys(pairs).map(k => [k, true])), 'meta/pairedAt': Date.now() }),
+    clearPairs: () => r().update({ pairs: null, claims: null, userClaims: null, 'meta/open': false, 'meta/drawIds': null }),
+    resetPerson: (id, uid) => r().update({ ['claims/' + id]: null, ['userClaims/' + uid]: null }),
+  };
+}
+
+function createDemoBackend() {
+  const KEY = 'xmas-demo-db';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
+  const subs = new Set();
+  const save = d => { localStorage.setItem(KEY, JSON.stringify(d)); subs.forEach(f => f()); };
+  window.addEventListener('storage', e => { if (e.key === KEY) subs.forEach(f => f()); });
+  if (!localStorage.getItem(KEY)) save({ participants: parseList('王小明, 小明, Ming\n陳美玲, Maggie, 美美\n林志豪, 阿豪\n張雅婷, Tina\n李建宏, 宏哥\n黃怡君, 小君'), settings: DEFAULT_SETTINGS, meta: {} });
+  const sub = fn => { fn(); subs.add(fn); return () => subs.delete(fn); };
+  let uid = localStorage.getItem('xmas-demo-uid');
+  if (!uid) { uid = 'u' + Math.random().toString(36).slice(2, 9); localStorage.setItem('xmas-demo-uid', uid); }
+  let admin = sessionStorage.getItem('xmas-demo-admin') === '1';
+  let authCb = null;
+  const me = () => ({ uid: admin ? 'demo-admin' : uid, isAnonymous: !admin, email: admin ? 'admin@demo' : null });
+  return {
+    mode: 'demo',
+    onAuth(cb) { authCb = cb; setTimeout(() => cb(me()), 0); return () => {}; },
+    watchPublic(cb) { return sub(() => { const d = load(); cb({ participants: d.participants || {}, settings: d.settings || {}, meta: d.meta || {} }); }); },
+    async getMyClaim(u) { return (load().userClaims || {})[u] || null; },
+    async claim(id, u) {
+      const d = load(); d.claims = d.claims || {}; d.userClaims = d.userClaims || {};
+      if (d.claims[id] || d.userClaims[u] || !(d.pairs || {})[id]) { const e = new Error('taken'); e.code = 'taken'; throw e; }
+      d.claims[id] = u; d.userClaims[u] = id; save(d);
+    },
+    async getPair(id) { return (load().pairs || {})[id] || null; },
+    async getMyRsvp(u) {
+      const d = load(); const pid = (d.rsvpUsers || {})[u]; const v = pid && (d.rsvp || {})[pid];
+      return v ? { pid, join: !!v.join } : null;
+    },
+    async setRsvp(pid, u, join) {
+      const d = load(); d.rsvp = d.rsvp || {}; d.rsvpUsers = d.rsvpUsers || {};
+      const cur = d.rsvp[pid], mine = d.rsvpUsers[u];
+      if (!(d.meta || {}).rsvpOpen || (cur && cur.uid !== u) || (mine && mine !== pid)) { const e = new Error('taken'); e.code = 'taken'; throw e; }
+      d.rsvp[pid] = { uid: u, join, at: Date.now() }; d.rsvpUsers[u] = pid; save(d);
+    },
+    async adminSignIn(email, pw) { if (pw !== 'demo') throw new Error('wrong'); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); },
+    async adminSignOut() { admin = false; sessionStorage.removeItem('xmas-demo-admin'); authCb && authCb(me()); },
+    async isAdmin(u) { return u === 'demo-admin'; },
+    watchAdmin(cb) { return sub(() => { const d = load(); cb({ claims: d.claims || {}, pairs: d.pairs || {}, rsvp: d.rsvp || {} }); }); },
+    async saveParticipants(v) { const d = load(); d.participants = v; save(d); },
+    async saveSettings(v) { const d = load(); d.settings = v; save(d); },
+    async setRsvpOpen(open) { const d = load(); d.meta = { ...(d.meta || {}), rsvpOpen: open }; save(d); },
+    async adminSetRsvp(pid, join) { const d = load(); d.rsvp = { ...(d.rsvp || {}), [pid]: { uid: 'admin', join, at: Date.now() } }; save(d); },
+    async resetRsvp(pid, u) { const d = load(); delete (d.rsvp || {})[pid]; if (u) delete (d.rsvpUsers || {})[u]; save(d); },
+    async setPairs(pairs) { const d = load(); Object.assign(d, { pairs, claims: {}, userClaims: {} });
+      d.meta = { ...(d.meta || {}), open: true, rsvpOpen: false, drawIds: Object.fromEntries(Object.keys(pairs).map(k => [k, true])), pairedAt: Date.now() }; save(d); },
+    async clearPairs() { const d = load(); Object.assign(d, { pairs: {}, claims: {}, userClaims: {} }); d.meta = { ...(d.meta || {}), open: false, drawIds: null }; save(d); },
+    async resetPerson(id, u) { const d = load(); delete (d.claims || {})[id]; delete (d.userClaims || {})[u]; save(d); },
+    switchDevice() { localStorage.removeItem('xmas-demo-uid'); location.reload(); },
+    resetAll() { localStorage.removeItem(KEY); localStorage.removeItem('xmas-demo-uid'); sessionStorage.removeItem('xmas-demo-admin'); location.reload(); },
+  };
+}
+
+const api = DEMO ? createDemoBackend() : createFirebaseBackend();
+
+/* ════════════════ Icons ════════════════ */
+const Icon = {
+  user: <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>,
+  gift: (s = 22) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>,
+  info: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>,
+  check: <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>,
+  arrow: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>,
+  home: on => <svg width="24" height="24" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>,
+  list: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>,
+};
+
+/* ════════════════ Pieces ════════════════ */
+function Confetti({ active }) {
+  const pieces = useMemo(() => active ? Array.from({ length: 40 }, (_, i) => ({
+    id: i, x: Math.random() * 100, size: 7 + Math.random() * 9, color: CONFETTI_C[i % CONFETTI_C.length],
+    dur: 1.4 + Math.random() * 1, delay: Math.random() * .6, round: Math.random() > .5,
+  })) : [], [active]);
+  if (!active) return null;
+  return <div className="confetti-layer">{pieces.map(p => (
+    <div key={p.id} className="cp" style={{ left: p.x + '%', width: p.size, height: p.round ? p.size : p.size * .45, background: p.color,
+      borderRadius: p.round ? '50%' : 2, animationDuration: p.dur + 's', animationDelay: p.delay + 's',
+      boxShadow: p.color === '#FFFFFF' ? '0 0 0 1px #eee' : 'none' }} />))}</div>;
+}
+
+function Hero({ onTitleTap, phase }) {
+  return (
+    <div className="hero">
+      <img className="hero-deco" src={ART + '/hero-deco.jpg'} alt="" />
+      <img className="hero-art" src={ART + '/hero-art.jpg'} alt="" />
+      <div className="hero-text">
+        <div className="hero-title" onClick={onTitleTap}>歡迎參加<br/>交換禮物！</div>
+        <div className="hero-sub">{phase === 'rsvp' ? <>先找到你的名字<br/>告訴我們要不要參加</> : <>先找到你的名字<br/>再抽出你的送禮對象</>}</div>
+      </div>
+    </div>
+  );
+}
+
+function ProcessCard() {
+  const steps = [
+    { img: 'step1', t: '找到名字', d: '輸入本名或綽號\n點選你自己' },
+    { img: 'step2', t: '開始抽名字', d: '點擊按鈕\n進行抽籤' },
+    { img: 'step3', t: '查看結果', d: '查看你要\n送禮的對象' },
+  ];
+  return (
+    <div className="card">
+      <div className="ribbon-wrap"><div className="ribbon-line" /><div className="ribbon">流程說明</div><div className="ribbon-line" /></div>
+      <div className="steps">
+        {steps.map((s, i) => (
+          <React.Fragment key={s.img}>
+            {i > 0 && <div className="step-arrow">{Icon.arrow}</div>}
+            <div className="step">
+              <div className="step-img-wrap"><img className="step-img" src={`${ART}/${s.img}.jpg`} alt="" /><div className="step-no">{i + 1}</div></div>
+              <div className="step-title">{s.t}</div>
+              <div className="step-desc">{s.d.split('\n').map((l, j) => <div key={j}>{l}</div>)}</div>
+            </div>
+          </React.Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NameSearch({ people, picked, onPick }) {
+  const [q, setQ] = useState('');
+  const [focus, setFocus] = useState(false);
+  // 沒打字時列出全部人（像下拉選單）；有打字就篩選
+  const results = useMemo(() => q.trim() ? matchPeople(people, q)
+    : [...people].sort((a, b) => a.name.localeCompare(b.name, 'zh-Hant')), [people, q]);
+  if (picked) {
+    return (
+      <div className="picked">
+        <div className="picked-name">{picked.name}{aliasText(picked) && <small>（{aliasText(picked)}）</small>}</div>
+        <button className="picked-clear" onClick={() => { onPick(null); setQ(''); }}>重新選擇</button>
+      </div>
+    );
+  }
+  return (
+    <div className="search-wrap">
+      <div className="search-box">
+        {Icon.user}
+        <input value={q} placeholder="點這裡選名字，或輸入姓名 / 暱稱" onChange={e => setQ(e.target.value)}
+          onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} />
+      </div>
+      {focus && (
+        <div className="suggest">
+          {results.length ? results.map(p => (
+            <button key={p.id} className="suggest-item" onMouseDown={e => e.preventDefault()} onClick={() => { onPick(p); setQ(''); }}>
+              <span className="suggest-name">{p.name}</span>
+              {aliasText(p) && <span className="suggest-alias">{aliasText(p)}</span>}
+            </button>
+          )) : <div className="suggest-empty">名單裡找不到「{q.trim()}」<br/>換個寫法試試（本名、綽號、英文名），或聯絡主辦方。</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DrawCard({ people, open, drawIds, settings, onDraw, goRules, error }) {
+  const [picked, setPicked] = useState(null);
+  const [agree, setAgree] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  if (!open) {
+    return (
+      <div className="card first">
+        <div className="closed-msg"><b>抽籤還沒開始 🎄</b>主辦方準備好名單後就會開放，<br/>請稍後再回來這個頁面。</div>
+      </div>
+    );
+  }
+  return (
+    <div className="card first">
+      <NameSearch people={people} picked={picked} onPick={setPicked} />
+      {picked && drawIds && !drawIds[picked.id] ? (
+        <div className="closed-msg" style={{ paddingTop: 16 }}><b>你這次沒有報名參加 🎄</b>如果想參加，請直接聯絡主辦方。</div>
+      ) : <>
+      <div className="rules-row">{Icon.gift(20)} 交換規則（必讀）<button className="rules-link" onClick={goRules}>查看活動辦法 ›</button></div>
+      <button className={`agree${agree ? ' on' : ''}`} onClick={() => setAgree(!agree)}>
+        <span className="checkbox">{agree && Icon.check}</span>我已閱讀活動辦法，會準備 {settings.budgetMin}–{settings.budgetMax} 元的禮物
+      </button>
+      <div style={{ position: 'relative' }}>
+        <button className="draw-btn" disabled={!picked || !agree} onClick={() => setConfirm(true)}>
+          {Icon.gift(26)} 開始抽名字
+        </button>
+      </div>
+      <div className="hint">{Icon.info} 每人限抽一次，抽籤結果無法更改</div>
+      </>}
+      {error && <div className="error-msg">{error}</div>}
+      {confirm && (
+        <div className="overlay" onClick={() => setConfirm(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <h3>確認是你本人嗎？</h3>
+            <div className="big">{picked.name}</div>
+            <p>抽完後這個名字會綁定在這支手機，<br/>結果無法更改。</p>
+            <div className="btn-row">
+              <button className="btn ghost" onClick={() => setConfirm(false)}>不是我</button>
+              <button className="btn primary" onClick={() => { setConfirm(false); onDraw(picked); }}>是我，開始抽</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RsvpCard({ people, settings, mine, onSubmit, goRules, error, busy }) {
+  const [picked, setPicked] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const me = mine && people.find(p => p.id === mine.pid);
+  const info = (
+    <div className="result-info">
+      <div className="info-box"><div className="info-k">交換時間</div><div className="info-v">{settings.exchangeDate}</div></div>
+      <div className="info-box"><div className="info-k">地點</div><div className="info-v">{settings.exchangeLocation}</div></div>
+    </div>
+  );
+  if (me && !editing) {
+    return (
+      <div className="card first result">
+        <div className="result-from"><b>{me.name}</b>，你已經登記</div>
+        <div className={`rsvp-status ${mine.join ? 'yes' : 'no'}`}>{mine.join ? '🎁 我要參加' : '這次先不參加'}</div>
+        <div className="help" style={{ textAlign: 'center' }}>
+          {mine.join ? <>{settings.drawStart} 開始抽籤，到時候再回來這個頁面抽出你的送禮對象！</> : <>謝謝你告訴我們，下次再一起玩！</>}
+        </div>
+        {info}
+        <button className="rsvp-change" onClick={() => setEditing(true)}>改成「{mine.join ? '這次先不參加' : '我要參加'}」</button>
+        {error && <div className="error-msg">{error}</div>}
+      </div>
+    );
+  }
+  const target = me || picked;
+  return (
+    <div className="card first">
+      <div className="rsvp-title">今年要一起交換禮物嗎？</div>
+      <div className="rsvp-sub">自由參加，請在 <b>{settings.rsvpDeadline}</b> 告訴我們</div>
+      {me ? <div className="picked"><div className="picked-name">{me.name}</div></div>
+        : <NameSearch people={people} picked={picked} onPick={setPicked} />}
+      <div className="rules-row">{Icon.gift(20)} 禮物預算 NT${settings.budgetMin}–{settings.budgetMax}<button className="rules-link" onClick={goRules}>活動辦法 ›</button></div>
+      {info}
+      <div className="rsvp-btns">
+        <button className="btn ghost" disabled={!target || busy} onClick={() => onSubmit(target, false).then(ok => ok && setEditing(false))}>這次先不參加</button>
+        <button className="btn primary" disabled={!target || busy} onClick={() => onSubmit(target, true).then(ok => ok && setEditing(false))}>🎁 我要參加</button>
+      </div>
+      {me && <button className="rsvp-change" onClick={() => setEditing(false)}>取消</button>}
+      {error && <div className="error-msg">{error}</div>}
+    </div>
+  );
+}
+
+function ResultCard({ me, target, settings }) {
+  return (
+    <div className="card first result">
+      <div className="result-from"><b>{me.name}</b>，你抽到的是</div>
+      <div className="result-label">🎁 你要送禮給</div>
+      <div className="result-tag">
+        <div className="result-name">{target.name}</div>
+        {aliasText(target) && <div className="result-alias">（{aliasText(target)}）</div>}
+      </div>
+      <div className="result-info">
+        <div className="info-box"><div className="info-k">禮物預算</div><div className="info-v">NT${settings.budgetMin}–{settings.budgetMax}</div></div>
+        <div className="info-box"><div className="info-k">交換時間</div><div className="info-v">{settings.exchangeDate || '待公布'}</div></div>
+        <div className="info-box wide"><div className="info-k">交換地點</div><div className="info-v">{settings.exchangeLocation || '待公布'}</div></div>
+      </div>
+      <div className="reason-tip">💡 先想好<b>送這份禮物的原因</b>，交換當天要分享給大家，讓 {target.name} 猜猜看是什麼！</div>
+      <div className="secret">🤫 請保密到交換當天喔！</div>
+    </div>
+  );
+}
+
+function RulesTab({ settings }) {
+  const s = settings;
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div className="page-title">活動辦法</div>
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div className="budget"><div className="k">每人準備一份禮物，預算</div><div className="v"><small>NT$</small>{s.budgetMin} – {s.budgetMax}</div></div>
+        <div className="result-info" style={{ padding: '0 14px 14px' }}>
+          <div className="info-box"><div className="info-k">交換時間</div><div className="info-v">{s.exchangeDate || '待公布'}</div></div>
+          <div className="info-box"><div className="info-k">交換地點</div><div className="info-v">{s.exchangeLocation || '待公布'}</div></div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="section-h">{Icon.gift(18)} 交換規則</div>
+        <ol className="rule-list">
+          <li>每人準備一份 <b>NT${s.budgetMin}–{s.budgetMax}</b> 的禮物，盡量落在這個範圍內。</li>
+          <li>每人<b>限抽一次</b>，抽完的名字會綁定在你的手機，結果無法更改。</li>
+          <li>抽籤結果<b>只有你自己和主辦方看得到</b>，請保密到交換當天。</li>
+          <li>請避免現金、禮券，以及不適合在公司拆開的禮物。</li>
+          <li>交換當天，送禮人先分享<b>為什麼準備這份禮物</b>，再公布要送給誰。</li>
+          <li>收禮人根據送禮人分享的原因，<b>先猜猜看是什麼禮物</b>，再當場拆開！</li>
+        </ol>
+      </div>
+      <div className="card">
+        <div className="section-h">常見問題</div>
+        <ol className="rule-list">
+          <li>找不到自己的名字？試試本名、綽號或英文名；都找不到請聯絡主辦方。</li>
+          <li>名字被別人先抽走了、換了手機或清除了瀏覽器資料，看不到結果？請找主辦方幫你重設。</li>
+        </ol>
+      </div>
+      {s.notes && <div className="card"><div className="section-h">主辦方補充</div><div className="notes">{s.notes}</div></div>}
+      <img className="footer-art" src={ART + '/footer.jpg'} alt="" />
+    </div>
+  );
+}
+
+/* ════════════════ Admin ════════════════ */
+function AdminLogin({ onDone, onCancel }) {
+  const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await api.adminSignIn(email.trim(), pw); onDone(); }
+    catch (x) { setErr('登入失敗，請確認帳號密碼'); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div className="overlay" onClick={onCancel}>
+      <form className="modal" onClick={e => e.stopPropagation()} onSubmit={submit}>
+        <h3>主辦方登入</h3>
+        {api.mode === 'demo' && <p>預覽模式：任意帳號，密碼輸入 demo</p>}
+        <div className="field"><label>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" required /></div>
+        <div className="field"><label>密碼</label><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="current-password" required /></div>
+        {err && <div className="error-msg">{err}</div>}
+        <div className="btn-row">
+          <button type="button" className="btn ghost" onClick={onCancel}>取消</button>
+          <button type="submit" className="btn primary" disabled={busy}>{busy ? '登入中…' : '登入'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function AdminPanel({ pub, onClose, onSignOut }) {
+  const [tab, setTab] = useState('rsvp');
+  const [adm, setAdm] = useState({ claims: {}, pairs: {}, rsvp: {} });
+  const [err, setErr] = useState('');
+  useEffect(() => api.watchAdmin(setAdm, e => setErr('讀取失敗：' + e.message)), []);
+  const people = pub.participants || {};
+  const ids = Object.keys(people);
+  const pairIds = Object.keys(adm.pairs || {});
+  const hasPairs = pairIds.length > 0;
+  const claimed = Object.keys(adm.claims || {}).length;
+  const stale = hasPairs && pairIds.some(id => !people[id]);
+  const rsvp = adm.rsvp || {};
+  const hasRsvp = Object.keys(rsvp).length > 0;
+  const joinIds = ids.filter(id => rsvp[id] && rsvp[id].join);
+  // 有人報名過 → 只用報名「參加」的人；完全沒用報名功能 → 用整份名單
+  const drawPool = hasRsvp ? joinIds : ids;
+
+  async function generate() {
+    if (drawPool.length < 2) { alert('至少要 2 個人才能配對'); return; }
+    const who = hasRsvp ? `報名參加的 ${drawPool.length} 人` : `名單上全部 ${drawPool.length} 人`;
+    const msg = hasPairs ? `用${who}重新配對？所有人的抽籤結果都會清除（目前已有 ${claimed} 人抽過）。` : `用${who}產生配對並開放抽籤？報名會同時關閉。`;
+    if (!confirm(msg)) return;
+    try { await api.setPairs(makePairs(drawPool)); } catch (e) { alert('產生失敗：' + e.message); }
+  }
+  async function clearAll() {
+    if (!confirm('清除配對並關閉抽籤？所有人的結果都會消失。')) return;
+    try { await api.clearPairs(); } catch (e) { alert('清除失敗：' + e.message); }
+  }
+  async function reset(id) {
+    if (!confirm(`重設「${people[id]?.name}」？他可以重新用任一支手機進來看結果（配對對象不變）。`)) return;
+    try { await api.resetPerson(id, adm.claims[id]); } catch (e) { alert('重設失敗：' + e.message); }
+  }
+
+  return (
+    <div className="admin">
+      <div className="admin-head">
+        <h2>🎄 主辦方後台</h2>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button className="mini-btn" onClick={onSignOut}>登出</button>
+          <button className="mini-btn" style={{ background: 'var(--chip)', color: 'var(--ink)' }} onClick={onClose}>關閉</button>
+        </div>
+      </div>
+      <div className="admin-tabs">
+        {[['rsvp', '報名'], ['pairs', '配對表'], ['list', '名單'], ['settings', '活動設定']].map(([k, l]) => (
+          <button key={k} className={`admin-tab${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+      <div className="admin-body">
+        {err && <div className="card"><div className="error-msg">{err}</div></div>}
+        {tab === 'pairs' && (
+          <>
+            <div className="card">
+              <div className="stat-row">
+                <div className="stat"><b>{hasPairs ? pairIds.length : drawPool.length}</b><span>{hasPairs ? '抽籤人數' : hasRsvp ? '報名參加' : '名單人數'}</span></div>
+                <div className="stat"><b>{hasPairs ? claimed : '–'}</b><span>已抽</span></div>
+                <div className="stat"><b>{hasPairs ? pairIds.length - claimed : '–'}</b><span>未抽</span></div>
+              </div>
+              {stale && <div className="error-msg">名單在配對後有變動，配對表和名單對不上。請重新配對。</div>}
+              <div className="btn-row" style={{ marginTop: 8 }}>
+                {hasPairs && <button className="btn ghost" onClick={clearAll}>清除配對</button>}
+                <button className="btn green" onClick={generate}>{hasPairs ? '重新配對' : '產生配對並開放抽籤'}</button>
+              </div>
+              {!hasPairs && <div className="help">{hasRsvp ? `會用「報名」分頁裡選擇參加的 ${drawPool.length} 人配對。` : '還沒有人報名，會用「名單」分頁裡的全部人配對。'}配對產生後，大家就能開始抽，報名也會自動關閉。</div>}
+            </div>
+            {hasPairs && (
+              <div className="card">
+                <div className="pair-row" style={{ fontSize: 12, color: 'var(--ink-2)' }}><span className="from">送禮人</span><span style={{ width: 22 }} /><span className="to" style={{ color: 'inherit' }}>收禮人</span><span style={{ width: 92 }} /></div>
+                {pairIds.map(id => (
+                  <div className="pair-row" key={id}>
+                    <span className="from">{people[id]?.name || '（已刪除）'}</span>
+                    <span style={{ color: 'var(--gold)' }}>→</span>
+                    <span className="to">{people[adm.pairs[id].to]?.name || '（已刪除）'}</span>
+                    {adm.claims[id]
+                      ? <><span className="badge done">已抽</span><button className="mini-btn" onClick={() => reset(id)}>重設</button></>
+                      : <span className="badge wait" style={{ width: 92, textAlign: 'center' }}>未抽</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        {tab === 'rsvp' && <RsvpAdmin people={people} rsvp={rsvp} rsvpOpen={!!(pub.meta || {}).rsvpOpen} hasPairs={hasPairs} />}
+        {tab === 'list' && <ListEditor people={people} hasPairs={hasPairs} />}
+        {tab === 'settings' && <SettingsEditor settings={{ ...DEFAULT_SETTINGS, ...pub.settings }} />}
+        {api.mode === 'demo' && (
+          <div className="card"><div className="help">預覽模式工具</div>
+            <div className="btn-row" style={{ marginTop: 8 }}><button className="btn ghost" onClick={api.resetAll}>清空預覽資料</button></div></div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RsvpAdmin({ people, rsvp, rsvpOpen, hasPairs }) {
+  const ids = Object.keys(people).sort((a, b) => people[a].name.localeCompare(people[b].name, 'zh-Hant'));
+  const yes = ids.filter(id => rsvp[id] && rsvp[id].join);
+  const no = ids.filter(id => rsvp[id] && !rsvp[id].join);
+  const none = ids.filter(id => !rsvp[id]);
+  async function toggle() {
+    if (hasPairs && !rsvpOpen) { alert('已經產生配對了。要重新開放報名，請先到「配對表」清除配對。'); return; }
+    try { await api.setRsvpOpen(!rsvpOpen); } catch (e) { alert('切換失敗：' + e.message); }
+  }
+  async function set(id, join) { try { await api.adminSetRsvp(id, join); } catch (e) { alert('更新失敗：' + e.message); } }
+  async function reset(id) {
+    if (!confirm(`清除「${people[id].name}」的報名？他可以重新登記。`)) return;
+    try { await api.resetRsvp(id, rsvp[id].uid); } catch (e) { alert('清除失敗：' + e.message); }
+  }
+  const Row = ({ id }) => (
+    <div className="pair-row">
+      <span className="from">{people[id].name}{aliasText(people[id]) && <small style={{ fontWeight: 400, color: 'var(--ink-2)', marginLeft: 6 }}>{aliasText(people[id])}</small>}</span>
+      {rsvp[id] && rsvp[id].uid === 'admin' && <span className="badge wait">主辦方代登</span>}
+      {!rsvp[id] && <><button className="mini-btn" onClick={() => set(id, true)}>代登參加</button><button className="mini-btn" style={{ background: 'var(--chip)', color: 'var(--ink)' }} onClick={() => set(id, false)}>代登不參加</button></>}
+      {rsvp[id] && <button className="mini-btn" onClick={() => reset(id)}>清除</button>}
+    </div>
+  );
+  return (
+    <>
+      <div className="card">
+        <div className="stat-row">
+          <div className="stat"><b style={{ color: 'var(--green)' }}>{yes.length}</b><span>參加</span></div>
+          <div className="stat"><b>{no.length}</b><span>不參加</span></div>
+          <div className="stat"><b style={{ color: 'var(--red)' }}>{none.length}</b><span>未回覆</span></div>
+        </div>
+        <div className="btn-row" style={{ marginTop: 8 }}>
+          <button className={`btn ${rsvpOpen ? 'ghost' : 'green'}`} onClick={toggle}>{rsvpOpen ? '關閉報名' : '開放報名'}</button>
+        </div>
+        <div className="help">{rsvpOpen ? '報名進行中：大家打開網頁會看到「我要參加／這次先不參加」。' : '報名目前關閉。'}有人私下跟你說的，可以用「代登」幫他登記。截止後到「配對表」產生配對，只有選擇參加的人會被配對。</div>
+      </div>
+      {[['參加', yes], ['未回覆', none], ['不參加', no]].map(([t, list]) => list.length > 0 && (
+        <div className="card" key={t}><div className="section-h">{t}（{list.length}）</div>{list.map(id => <Row key={id} id={id} />)}</div>
+      ))}
+    </>
+  );
+}
+
+function ListEditor({ people, hasPairs }) {
+  const [text, setText] = useState(() => listToText(people));
+  const [msg, setMsg] = useState('');
+  const parsed = useMemo(() => parseList(text, people), [text, people]);
+  const count = Object.keys(parsed).length;
+  async function save() {
+    const oldIds = Object.keys(people).sort().join(), newIds = Object.keys(parsed).sort().join();
+    if (hasPairs && oldIds !== newIds && !confirm('已經產生過配對。增減人數後需要「重新配對」，已抽的結果也會作廢。確定要儲存嗎？')) return;
+    try { await api.saveParticipants(parsed); setMsg(`已儲存 ${count} 人`); setTimeout(() => setMsg(''), 2000); }
+    catch (e) { alert('儲存失敗：' + e.message); }
+  }
+  return (
+    <div className="card">
+      <div className="section-h">參加者名單</div>
+      <div className="help">一行一個人，格式：<b>本名, 綽號1, 綽號2</b>。綽號可以不填。大家搜尋時打本名或綽號都找得到。只改綽號不會影響配對。</div>
+      <div className="field"><textarea value={text} onChange={e => setText(e.target.value)} placeholder={'王小明, 小明, Ming\n陳美玲, Maggie'} /></div>
+      <div className="btn-row"><button className="btn primary" onClick={save}>儲存名單（{count} 人）</button></div>
+      {msg && <div className="ok-msg">✓ {msg}</div>}
+    </div>
+  );
+}
+
+function SettingsEditor({ settings }) {
+  const [s, setS] = useState(settings);
+  const [msg, setMsg] = useState('');
+  const set = k => e => setS({ ...s, [k]: e.target.type === 'number' ? Number(e.target.value) : e.target.value });
+  async function save() {
+    try { await api.saveSettings(s); setMsg('已儲存'); setTimeout(() => setMsg(''), 2000); }
+    catch (e) { alert('儲存失敗：' + e.message); }
+  }
+  return (
+    <div className="card">
+      <div className="section-h">活動設定</div>
+      <div style={{ display: 'flex', gap: 10 }}>
+        <div className="field" style={{ flex: 1 }}><label>預算下限</label><input type="number" value={s.budgetMin} onChange={set('budgetMin')} /></div>
+        <div className="field" style={{ flex: 1 }}><label>預算上限</label><input type="number" value={s.budgetMax} onChange={set('budgetMax')} /></div>
+      </div>
+      <div className="field"><label>交換時間</label><input value={s.exchangeDate} onChange={set('exchangeDate')} /></div>
+      <div className="field"><label>交換地點</label><input value={s.exchangeLocation} onChange={set('exchangeLocation')} /></div>
+      <div style={{ display: 'flex', gap: 10 }}>
+        <div className="field" style={{ flex: 1 }}><label>報名截止</label><input value={s.rsvpDeadline} onChange={set('rsvpDeadline')} /></div>
+        <div className="field" style={{ flex: 1 }}><label>開始抽籤</label><input value={s.drawStart} onChange={set('drawStart')} /></div>
+      </div>
+      <div className="field"><label>補充說明（顯示在活動辦法最下方）</label><textarea style={{ minHeight: 100 }} value={s.notes} onChange={set('notes')} /></div>
+      <div className="btn-row"><button className="btn primary" onClick={save}>儲存設定</button></div>
+      {msg && <div className="ok-msg">✓ {msg}</div>}
+    </div>
+  );
+}
+
+/* ════════════════ App ════════════════ */
+function App() {
+  const [tab, setTab] = useState('home');
+  const [user, setUser] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [pub, setPub] = useState(null);
+  const [myId, setMyId] = useState(undefined); // undefined = 查詢中
+  const [pair, setPair] = useState(null);
+  const [drawing, setDrawing] = useState(false);
+  const [confetti, setConfetti] = useState(false);
+  const [drawErr, setDrawErr] = useState('');
+  const [myRsvp, setMyRsvp] = useState(null);
+  const [rsvpErr, setRsvpErr] = useState('');
+  const [rsvpBusy, setRsvpBusy] = useState(false);
+  const [dbError, setDbError] = useState('');
+  const [showLogin, setShowLogin] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const taps = useRef(0), tapTimer = useRef(null);
+
+  useEffect(() => api.onAuth(u => { setUser(u); setDbError(''); }, e => setDbError('無法登入伺服器：' + (e.code || e.message))), []);
+  useEffect(() => api.watchPublic(v => { setPub(v); setDbError(''); }, e => setDbError('無法讀取資料：' + (e.code || e.message))), []);
+  useEffect(() => { if (location.hash === '#admin') setShowLogin(true); }, []);
+
+  // 登入身分改變：查管理員身分，以及這支手機是否已抽過
+  useEffect(() => {
+    if (!user) return;
+    let alive = true;
+    setMyId(undefined); setPair(null); setMyRsvp(null);
+    api.getMyRsvp(user.uid).then(v => alive && setMyRsvp(v)).catch(() => {});
+    api.isAdmin(user.uid).then(a => { if (alive) { setIsAdmin(a); if (a) { setShowLogin(false); setAdminOpen(true); } } });
+    api.getMyClaim(user.uid)
+      .then(async id => { if (!alive) return; if (id) { const p = await api.getPair(id); if (alive) setPair(p); } setMyId(id || null); })
+      .catch(() => alive && setMyId(null));
+    return () => { alive = false; };
+  }, [user && user.uid]);
+
+  // 主辦方重新配對或重設後，已抽的結果可能消失 → 重新查
+  const pairedAt = pub && pub.meta && pub.meta.pairedAt;
+  useEffect(() => {
+    if (!user || myId === undefined) return;
+    api.getMyClaim(user.uid).then(async id => {
+      if (!id) { setMyId(null); setPair(null); return; }
+      setPair(await api.getPair(id)); setMyId(id);
+    }).catch(() => {});
+  }, [pairedAt]);
+
+  function titleTap() {
+    clearTimeout(tapTimer.current);
+    if (++taps.current >= TAP_NEEDED) { taps.current = 0; isAdmin ? setAdminOpen(true) : setShowLogin(true); }
+    else tapTimer.current = setTimeout(() => { taps.current = 0; }, TAP_WINDOW);
+  }
+
+  async function draw(person) {
+    setDrawErr(''); setDrawing(true);
+    const started = Date.now();
+    try {
+      await api.claim(person.id, user.uid);
+      const p = await api.getPair(person.id);
+      await new Promise(r => setTimeout(r, Math.max(0, 2200 - (Date.now() - started))));
+      setPair(p); setMyId(person.id);
+      setConfetti(true); setTimeout(() => setConfetti(false), 3200);
+    } catch (e) {
+      setDrawErr(e.code === 'taken'
+        ? `「${person.name}」已經抽過了，或抽籤尚未開放。如果不是你本人抽的，請聯絡主辦方重設。`
+        : '抽籤失敗，請檢查網路後再試一次。');
+    } finally { setDrawing(false); }
+  }
+
+  async function submitRsvp(person, join) {
+    setRsvpErr(''); setRsvpBusy(true);
+    try { await api.setRsvp(person.id, user.uid, join); setMyRsvp({ pid: person.id, join }); return true; }
+    catch (e) {
+      setRsvpErr(e.code === 'taken'
+        ? `「${person.name}」已經有人登記過，或報名已經截止。如果不是你本人登記的，請聯絡主辦方。`
+        : '送出失敗，請檢查網路後再試一次。');
+      return false;
+    } finally { setRsvpBusy(false); }
+  }
+
+  async function signOut() {
+    setAdminOpen(false); setIsAdmin(false);
+    await api.adminSignOut();
+    if (location.hash === '#admin') history.replaceState(null, '', location.pathname + location.search);
+  }
+
+  const settings = { ...DEFAULT_SETTINGS, ...(pub && pub.settings) };
+  const people = useMemo(() => Object.entries((pub && pub.participants) || {}).map(([id, p]) => ({ id, ...p })), [pub]);
+  const byId = id => people.find(p => p.id === id);
+  const meta = (pub && pub.meta) || {};
+  const open = !!meta.open;
+  const phase = open ? 'draw' : meta.rsvpOpen ? 'rsvp' : 'closed';
+  const loading = !pub || myId === undefined;
+  const me = myId ? byId(myId) : null;
+  const target = pair ? byId(pair.to) : null;
+
+  return (
+    <div className="app">
+      {api.mode === 'demo' && <div className="demo-bar">預覽模式（資料只存在這台電腦）<button onClick={api.switchDevice}>模擬換一支手機</button></div>}
+      {dbError && <div className="db-banner">⚠️ {dbError}</div>}
+      <div className="tab-content">
+        {tab === 'home' ? (
+          <>
+            <Hero onTitleTap={titleTap} phase={phase} />
+            {loading ? <div className="card first"><div className="closed-msg">載入中…</div></div>
+              : me && target ? <ResultCard me={me} target={target} settings={settings} />
+              : phase === 'rsvp' ? <RsvpCard people={people} settings={settings} mine={myRsvp} onSubmit={submitRsvp} goRules={() => setTab('rules')} error={rsvpErr} busy={rsvpBusy} />
+              : <DrawCard people={people} open={open} drawIds={meta.drawIds} settings={settings} onDraw={draw} goRules={() => setTab('rules')} error={drawErr} />}
+            <ProcessCard />
+            <img className="footer-art" src={ART + '/footer.jpg'} alt="" />
+          </>
+        ) : <RulesTab settings={settings} />}
+      </div>
+      <div className="tab-bar">
+        <button className={`tab-btn${tab === 'home' ? ' active' : ''}`} onClick={() => setTab('home')}>{Icon.home(tab === 'home')}首頁</button>
+        <button className={`tab-btn${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>{Icon.list}活動辦法</button>
+      </div>
+      {drawing && <div className="drawing"><img src={ART + '/step2.jpg'} alt="" /><div>抽籤中…</div></div>}
+      <Confetti active={confetti} />
+      {showLogin && !isAdmin && <AdminLogin onDone={() => {}} onCancel={() => setShowLogin(false)} />}
+      {adminOpen && isAdmin && pub && <AdminPanel pub={pub} onClose={() => setAdminOpen(false)} onSignOut={signOut} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
