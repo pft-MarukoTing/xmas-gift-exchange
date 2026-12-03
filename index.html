@@ -524,7 +524,7 @@ function NameSearch({ people, picked, onPick }) {
     <div className="search-wrap">
       <div className="search-box">
         {Icon.user}
-        <input value={q} placeholder="點這裡選名字，或輸入英文 / 中文名" onChange={e => setQ(e.target.value)}
+        <input value={q} placeholder="點這裡選名字，或輸入英文名" onChange={e => setQ(e.target.value)}
           onFocus={() => setFocus(true)} onBlur={() => setTimeout(() => setFocus(false), 150)} />
       </div>
       {focus && (
@@ -534,7 +534,7 @@ function NameSearch({ people, picked, onPick }) {
               <span className="suggest-name">{p.name}</span>
               {aliasText(p) && <span className="suggest-alias">{aliasText(p)}</span>}
             </button>
-          )) : <div className="suggest-empty">名單裡找不到「{q.trim()}」<br/>試試英文名或中文名，都找不到請聯絡主辦方。</div>}
+          )) : <div className="suggest-empty">名單裡找不到「{q.trim()}」<br/>請確認拼字，還是找不到請聯絡主辦方。</div>}
         </div>
       )}
     </div>
@@ -677,7 +677,7 @@ function RulesTab({ settings }) {
       <div className="card">
         <div className="section-h">常見問題</div>
         <ol className="rule-list">
-          <li>找不到自己的名字？試試英文名或中文名；都找不到請聯絡主辦方。</li>
+          <li>找不到自己的名字？請確認英文名拼字，還是找不到請聯絡主辦方。</li>
           <li>名字被別人先抽走了、換了手機或清除了瀏覽器資料，看不到結果？請找主辦方幫你重設。</li>
         </ol>
       </div>
