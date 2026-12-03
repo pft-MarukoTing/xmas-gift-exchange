@@ -25,12 +25,24 @@
           ".read": "auth != null && root.child('xmas-gift-2026/claims/' + $pid).val() === auth.uid"
         }
       },
+      "codes": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()"
+      },
+      "proofs": {
+        ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.child('code').isString() && root.child('xmas-gift-2026/meta/open').val() === true && root.child('xmas-gift-2026/codes/' + newData.child('pid').val()).val() === newData.child('code').val()",
+          ".validate": "newData.hasChildren(['pid', 'code'])"
+        }
+      },
       "claims": {
         ".read": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
         ".write": "auth != null && root.child('xmas-gift-2026/admins/' + auth.uid).exists()",
         "$pid": {
           ".read": "auth != null && data.val() === auth.uid",
-          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('xmas-gift-2026/pairs/' + $pid).exists() && !root.child('xmas-gift-2026/userClaims/' + auth.uid).exists()"
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('xmas-gift-2026/pairs/' + $pid).exists() && !root.child('xmas-gift-2026/userClaims/' + auth.uid).exists() && root.child('xmas-gift-2026/proofs/' + auth.uid + '/pid').val() === $pid"
         }
       },
       "userClaims": {

@@ -88,6 +88,14 @@
 
     /* name search */
     .search-wrap { position: relative; }
+    .code-field { margin-top: 12px; }
+    .code-field label { display: block; font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .code-input { width: 100%; height: 50px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; outline: none;
+      text-align: center; font-size: 22px; letter-spacing: 8px; color: var(--ink); }
+    .code-input:focus { border-color: var(--red); }
+    .code-input::placeholder { font-size: 15px; letter-spacing: 1px; color: #B4A89F; }
+    .code-help { font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+    .code-chip { font-family: ui-monospace, Menlo, monospace; font-size: 15px; letter-spacing: 1px; font-weight: 700; }
     .search-box { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px;
       border: 1.5px solid var(--red); border-radius: 14px; background: #fff; }
     .search-box svg { flex-shrink: 0; color: var(--ink-2); }
@@ -295,6 +303,9 @@ function matchPeople(people, q) {
   return people.filter(p => norm(p.name).includes(n) || (p.aliases || []).some(a => norm(a).includes(n))).slice(0, 8);
 }
 function aliasText(p) { return p && p.aliases && p.aliases.length ? p.aliases.join('、') : ''; }
+function newCode() { return String(Math.floor(100000 + Math.random() * 900000)); }
+// 只幫新加入的人產生驗證碼；已經有的保留（主辦方私訊過就不用重發）
+function makeCodes(ids, old) { const o = old || {}; return Object.fromEntries(ids.map(id => [id, o[id] || newCode()])); }
 function newId() { return 'p' + Math.random().toString(36).slice(2, 9); }
 // 名單文字 ⇄ 物件。每行：本名, 綽號1, 綽號2
 function parseList(text, existing) {
@@ -347,7 +358,10 @@ function createFirebaseBackend() {
       }
       return null;
     },
-    async claim(id, uid) {
+    // 先寫 proofs/{uid}={pid,code}：伺服器規則會比對驗證碼，錯了就寫不進去
+    async claim(id, uid, code) {
+      try { await r('proofs/' + uid).set({ pid: id, code }); }
+      catch (e) { const err = new Error('badcode'); err.code = 'badcode'; throw err; }
       try { await r('claims/' + id).set(uid); }
       catch (e) { const err = new Error('taken'); err.code = 'taken'; throw err; }
       localStorage.setItem('xmas-claim-' + uid, id);
@@ -370,8 +384,8 @@ function createFirebaseBackend() {
     async adminSignOut() { await auth.signOut(); },
     async isAdmin(uid) { try { return !!(await r('admins/' + uid).once('value')).val(); } catch (e) { return false; } },
     watchAdmin(cb, onErr) {
-      const st = { claims: {}, pairs: {}, rsvp: {} };
-      const offs = ['claims', 'pairs', 'rsvp'].map(k => watch(r(k), v => { st[k] = v || {}; cb({ ...st }); }, onErr));
+      const st = { claims: {}, pairs: {}, rsvp: {}, codes: {} };
+      const offs = ['claims', 'pairs', 'rsvp', 'codes'].map(k => watch(r(k), v => { st[k] = v || {}; cb({ ...st }); }, onErr));
       return () => offs.forEach(f => f());
     },
     saveParticipants: v => r('participants').set(v),
@@ -379,12 +393,12 @@ function createFirebaseBackend() {
     setRsvpOpen: open => r('meta/rsvpOpen').set(open),
     adminSetRsvp: (pid, join) => r('rsvp/' + pid).set({ uid: 'admin', join, at: Date.now() }),
     resetRsvp: (pid, uid) => r().update({ ['rsvp/' + pid]: null, ...(uid && uid !== 'admin' ? { ['rsvpUsers/' + uid]: null } : {}) }),
-    setPairs: pairs => r().update({ pairs, claims: null, userClaims: null, 'meta/open': true, 'meta/rsvpOpen': false,
+    setPairs: (pairs, codes) => r().update({ pairs, codes, claims: null, userClaims: null, proofs: null, 'meta/open': true, 'meta/rsvpOpen': false,
       'meta/drawIds': Object.fromEntries(Object.keys(pairs).map(k => [k, true])), 'meta/pairedAt': Date.now() }),
-    clearPairs: () => r().update({ pairs: null, claims: null, userClaims: null, 'meta/open': false, 'meta/drawIds': null }),
+    clearPairs: () => r().update({ pairs: null, claims: null, userClaims: null, proofs: null, 'meta/open': false, 'meta/drawIds': null }),
     resetPerson: (id, uid) => r().update({ ['claims/' + id]: null, ['userClaims/' + uid]: null }),
     // 測試用：清空報名、配對、抽籤紀錄，保留名單和活動設定
-    resetActivity: () => r().update({ rsvp: null, rsvpUsers: null, pairs: null, claims: null, userClaims: null, meta: null }),
+    resetActivity: () => r().update({ rsvp: null, rsvpUsers: null, pairs: null, codes: null, proofs: null, claims: null, userClaims: null, meta: null }),
   };
 }
 
@@ -406,8 +420,9 @@ function createDemoBackend() {
     onAuth(cb) { authCb = cb; setTimeout(() => cb(me()), 0); return () => {}; },
     watchPublic(cb) { return sub(() => { const d = load(); cb({ participants: d.participants || {}, settings: d.settings || {}, meta: d.meta || {} }); }); },
     async getMyClaim(u) { return (load().userClaims || {})[u] || null; },
-    async claim(id, u) {
+    async claim(id, u, code) {
       const d = load(); d.claims = d.claims || {}; d.userClaims = d.userClaims || {};
+      if (!(d.codes || {})[id] || d.codes[id] !== code) { const e = new Error('badcode'); e.code = 'badcode'; throw e; }
       if (d.claims[id] || d.userClaims[u] || !(d.pairs || {})[id]) { const e = new Error('taken'); e.code = 'taken'; throw e; }
       d.claims[id] = u; d.userClaims[u] = id; save(d);
     },
@@ -425,17 +440,17 @@ function createDemoBackend() {
     async adminSignIn(email, pw) { if (pw !== '123456') throw new Error('wrong'); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); },
     async adminSignOut() { admin = false; sessionStorage.removeItem('xmas-demo-admin'); authCb && authCb(me()); },
     async isAdmin(u) { return u === 'demo-admin'; },
-    watchAdmin(cb) { return sub(() => { const d = load(); cb({ claims: d.claims || {}, pairs: d.pairs || {}, rsvp: d.rsvp || {} }); }); },
+    watchAdmin(cb) { return sub(() => { const d = load(); cb({ claims: d.claims || {}, pairs: d.pairs || {}, rsvp: d.rsvp || {}, codes: d.codes || {} }); }); },
     async saveParticipants(v) { const d = load(); d.participants = v; save(d); },
     async saveSettings(v) { const d = load(); d.settings = v; save(d); },
     async setRsvpOpen(open) { const d = load(); d.meta = { ...(d.meta || {}), rsvpOpen: open }; save(d); },
     async adminSetRsvp(pid, join) { const d = load(); d.rsvp = { ...(d.rsvp || {}), [pid]: { uid: 'admin', join, at: Date.now() } }; save(d); },
     async resetRsvp(pid, u) { const d = load(); delete (d.rsvp || {})[pid]; if (u) delete (d.rsvpUsers || {})[u]; save(d); },
-    async setPairs(pairs) { const d = load(); Object.assign(d, { pairs, claims: {}, userClaims: {} });
+    async setPairs(pairs, codes) { const d = load(); Object.assign(d, { pairs, codes, claims: {}, userClaims: {} });
       d.meta = { ...(d.meta || {}), open: true, rsvpOpen: false, drawIds: Object.fromEntries(Object.keys(pairs).map(k => [k, true])), pairedAt: Date.now() }; save(d); },
     async clearPairs() { const d = load(); Object.assign(d, { pairs: {}, claims: {}, userClaims: {} }); d.meta = { ...(d.meta || {}), open: false, drawIds: null }; save(d); },
     async resetPerson(id, u) { const d = load(); delete (d.claims || {})[id]; delete (d.userClaims || {})[u]; save(d); },
-    async resetActivity() { const d = load(); ['rsvp', 'rsvpUsers', 'pairs', 'claims', 'userClaims'].forEach(k => delete d[k]); d.meta = {}; save(d); },
+    async resetActivity() { const d = load(); ['rsvp', 'rsvpUsers', 'pairs', 'codes', 'claims', 'userClaims'].forEach(k => delete d[k]); d.meta = {}; save(d); },
     switchDevice() { localStorage.removeItem('xmas-demo-uid'); location.reload(); },
     resetAll() { localStorage.removeItem(KEY); localStorage.removeItem('xmas-demo-uid'); sessionStorage.removeItem('xmas-demo-admin'); location.reload(); },
   };
@@ -482,7 +497,7 @@ function Hero({ onTitleTap, phase }) {
 
 function ProcessCard() {
   const steps = [
-    { img: 'step1', t: '找到名字', d: '找到你的名字\n點選你自己' },
+    { img: 'step1', t: '找到名字', d: '選你的名字\n輸入驗證碼' },
     { img: 'step2', t: '開始抽名字', d: '點擊按鈕\n進行抽籤' },
     { img: 'step3', t: '查看結果', d: '查看你要\n送禮的對象' },
   ];
@@ -544,6 +559,8 @@ function DrawCard({ people, open, drawIds, settings, onDraw, goRules, error }) {
   const [picked, setPicked] = useState(null);
   const [agree, setAgree] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [code, setCode] = useState('');
+  const codeOk = /^\d{6}$/.test(code);
   if (!open) {
     return (
       <div className="card first">
@@ -557,12 +574,20 @@ function DrawCard({ people, open, drawIds, settings, onDraw, goRules, error }) {
       {picked && drawIds && !drawIds[picked.id] ? (
         <div className="closed-msg" style={{ paddingTop: 16 }}><b>你這次沒有報名參加 🎄</b>如果想參加，請直接聯絡主辦方。</div>
       ) : <>
+      {picked && (
+        <div className="code-field">
+          <label>驗證碼</label>
+          <input className="code-input" value={code} inputMode="numeric" pattern="[0-9]*" maxLength={6} autoComplete="off"
+            placeholder="6 位數字" onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+          <div className="code-help">主辦方私訊給你的 6 位數驗證碼</div>
+        </div>
+      )}
       <div className="rules-row">{Icon.gift(20)} 交換規則（必讀）<button className="rules-link" onClick={goRules}>查看活動辦法 ›</button></div>
       <button className={`agree${agree ? ' on' : ''}`} onClick={() => setAgree(!agree)}>
         <span className="checkbox">{agree && Icon.check}</span>我已閱讀活動辦法，會準備 {settings.budgetMin}–{settings.budgetMax} 元的禮物
       </button>
       <div style={{ position: 'relative' }}>
-        <button className="draw-btn" disabled={!picked || !agree} onClick={() => setConfirm(true)}>
+        <button className="draw-btn" disabled={!picked || !agree || !codeOk} onClick={() => setConfirm(true)}>
           {Icon.gift(26)} 開始抽名字
         </button>
       </div>
@@ -577,7 +602,7 @@ function DrawCard({ people, open, drawIds, settings, onDraw, goRules, error }) {
             <p>抽完後這個名字會綁定在這支手機，<br/>結果無法更改。</p>
             <div className="btn-row">
               <button className="btn ghost" onClick={() => setConfirm(false)}>不是我</button>
-              <button className="btn primary" onClick={() => { setConfirm(false); onDraw(picked); }}>是我，開始抽</button>
+              <button className="btn primary" onClick={() => { setConfirm(false); onDraw(picked, code); }}>是我，開始抽</button>
             </div>
           </div>
         </div>
@@ -676,6 +701,7 @@ function RulesTab({ settings }) {
         <div className="section-h">常見問題</div>
         <ol className="rule-list">
           <li>找不到自己的名字？試試英文名或中文名；都找不到請聯絡主辦方。</li>
+          <li>驗證碼在哪裡？主辦方會私訊給每位參加的同事，請勿告訴別人。</li>
           <li>名字被別人先抽走了、換了手機或清除了瀏覽器資料，看不到結果？請找主辦方幫你重設。</li>
         </ol>
       </div>
@@ -720,7 +746,7 @@ function AdminLogin({ onDone, onCancel }) {
 
 function AdminPanel({ pub, onClose, onSignOut }) {
   const [tab, setTab] = useState('rsvp');
-  const [adm, setAdm] = useState({ claims: {}, pairs: {}, rsvp: {} });
+  const [adm, setAdm] = useState({ claims: {}, pairs: {}, rsvp: {}, codes: {} });
   const [err, setErr] = useState('');
   useEffect(() => api.watchAdmin(setAdm, e => setErr('讀取失敗：' + e.message)), []);
   const people = pub.participants || {};
@@ -740,14 +766,14 @@ function AdminPanel({ pub, onClose, onSignOut }) {
     const who = hasRsvp ? `報名參加的 ${drawPool.length} 人` : `名單上全部 ${drawPool.length} 人`;
     const msg = hasPairs ? `用${who}重新配對？所有人的抽籤結果都會清除（目前已有 ${claimed} 人抽過）。` : `用${who}產生配對並開放抽籤？報名會同時關閉。`;
     if (!confirm(msg)) return;
-    try { await api.setPairs(makePairs(drawPool)); } catch (e) { alert('產生失敗：' + e.message); }
+    try { await api.setPairs(makePairs(drawPool), makeCodes(drawPool, adm.codes)); } catch (e) { alert('產生失敗：' + e.message); }
   }
   async function clearAll() {
     if (!confirm('清除配對並關閉抽籤？所有人的結果都會消失。')) return;
     try { await api.clearPairs(); } catch (e) { alert('清除失敗：' + e.message); }
   }
   async function resetActivity() {
-    if (!confirm('清空所有人的報名、配對和抽籤紀錄？\n名單和活動設定會保留。這個動作無法復原。')) return;
+    if (!confirm('清空所有人的報名、配對、驗證碼和抽籤紀錄？\n名單和活動設定會保留。這個動作無法復原。')) return;
     try { await api.resetActivity(); alert('已清空。大家重新整理頁面後就會回到一開始的狀態。'); }
     catch (e) { alert('清空失敗：' + e.message); }
   }
@@ -787,6 +813,7 @@ function AdminPanel({ pub, onClose, onSignOut }) {
               </div>
               {!hasPairs && <div className="help">{hasRsvp ? `會用「報名」分頁裡選擇參加的 ${drawPool.length} 人配對。` : '還沒有人報名，會用「名單」分頁裡的全部人配對。'}配對產生後，大家就能開始抽，報名也會自動關閉。</div>}
             </div>
+            {hasPairs && <CodeList ids={pairIds} people={people} codes={adm.codes || {}} claims={adm.claims || {}} />}
             {hasPairs && (
               <div className="card">
                 <div className="pair-row" style={{ fontSize: 12, color: 'var(--ink-2)' }}><span className="from">送禮人</span><span style={{ width: 22 }} /><span className="to" style={{ color: 'inherit' }}>收禮人</span><span style={{ width: 92 }} /></div>
@@ -809,13 +836,37 @@ function AdminPanel({ pub, onClose, onSignOut }) {
         {tab === 'settings' && <SettingsEditor settings={{ ...DEFAULT_SETTINGS, ...pub.settings }} />}
         <div className="card">
           <div className="section-h">🧪 測試工具</div>
-          <div className="help">清空所有人的<b>報名、配對和抽籤紀錄</b>，回到一開始的狀態。名單和活動設定會保留。正式開放前測試完記得按一次。</div>
+          <div className="help">清空所有人的<b>報名、配對、驗證碼和抽籤紀錄</b>，回到一開始的狀態。名單和活動設定會保留。正式開放前測試完記得按一次。</div>
           <div className="btn-row" style={{ marginTop: 8 }}>
             <button className="btn ghost" style={{ color: 'var(--red)' }} onClick={resetActivity}>清空報名和抽籤紀錄</button>
           </div>
           {api.mode === 'demo' && <div className="btn-row"><button className="btn ghost" onClick={api.resetAll}>連名單一起清空（預覽模式）</button></div>}
         </div>
       </div>
+    </div>
+  );
+}
+
+function CodeList({ ids, people, codes, claims }) {
+  const [copied, setCopied] = useState('');
+  const link = location.origin + location.pathname;
+  const msgFor = id => `Hi ${people[id]?.name || ''}～聖誕交換禮物開始抽籤囉！🎁\n抽籤網址：${link}\n你的驗證碼：${codes[id]}\n（驗證碼請勿告訴別人）`;
+  async function copy(id) {
+    try { await navigator.clipboard.writeText(msgFor(id)); setCopied(id); setTimeout(() => setCopied(c => c === id ? '' : c), 1500); }
+    catch (e) { prompt('複製下面的文字：', msgFor(id)); }
+  }
+  return (
+    <div className="card">
+      <div className="section-h">🔑 個人驗證碼</div>
+      <div className="help" style={{ marginTop: 0 }}>抽籤時要輸入驗證碼，請<b>個別私訊</b>給每個人。按「複製訊息」會複製網址和驗證碼。重新配對時驗證碼不變。</div>
+      {[...ids].sort((a, b) => (people[a]?.name || '').localeCompare(people[b]?.name || '')).map(id => (
+        <div className="pair-row" key={id}>
+          <span className="from">{people[id]?.name || '（已刪除）'}</span>
+          <span className="code-chip">{codes[id] || '—'}</span>
+          {claims[id] ? <span className="badge done">已抽</span> : <span className="badge wait">未抽</span>}
+          <button className="mini-btn" disabled={!codes[id]} onClick={() => copy(id)}>{copied === id ? '已複製' : '複製訊息'}</button>
+        </div>
+      ))}
     </div>
   );
 }
@@ -964,18 +1015,18 @@ function App() {
     else tapTimer.current = setTimeout(() => { taps.current = 0; }, TAP_WINDOW);
   }
 
-  async function draw(person) {
+  async function draw(person, code) {
     setDrawErr(''); setDrawing(true);
     const started = Date.now();
     try {
-      await api.claim(person.id, user.uid);
+      await api.claim(person.id, user.uid, code);
       const p = await api.getPair(person.id);
       await new Promise(r => setTimeout(r, Math.max(0, 2200 - (Date.now() - started))));
       setPair(p); setMyId(person.id);
       setConfetti(true); setTimeout(() => setConfetti(false), 3200);
     } catch (e) {
-      setDrawErr(e.code === 'taken'
-        ? `「${person.name}」已經抽過了，或抽籤尚未開放。如果不是你本人抽的，請聯絡主辦方重設。`
+      setDrawErr(e.code === 'badcode' ? `驗證碼不對，請確認主辦方私訊給「${person.name}」的 6 位數驗證碼。`
+        : e.code === 'taken' ? `「${person.name}」已經抽過了，或抽籤尚未開放。如果不是你本人抽的，請聯絡主辦方重設。`
         : '抽籤失敗，請檢查網路後再試一次。');
     } finally { setDrawing(false); }
   }
