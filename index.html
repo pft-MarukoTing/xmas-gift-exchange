@@ -708,8 +708,9 @@ function AdminLogin({ onDone, onCancel }) {
       <form className="modal" onClick={e => e.stopPropagation()} onSubmit={submit}>
         <h3>🔒 主辦方登入</h3>
         <p>{api.mode === 'demo' ? '預覽模式：密碼是 123456' : '請輸入主辦方密碼'}</p>
-        <div className="field"><input ref={inputRef} className="pin-input" type="password" inputMode="numeric" pattern="[0-9]*"
-          autoComplete="current-password" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, ''))} placeholder="••••••" required /></div>
+        <div className="field"><input ref={inputRef} className="pin-input" type="password"
+          autoComplete="current-password" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          value={pin} onChange={e => setPin(e.target.value)} placeholder="••••••" required /></div>
         {err && <div className="error-msg">{err}</div>}
         <div className="btn-row">
           <button type="button" className="btn ghost" onClick={onCancel}>取消</button>
