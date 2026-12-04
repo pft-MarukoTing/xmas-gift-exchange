@@ -367,7 +367,7 @@ function createFirebaseBackend() {
       catch (e) { const err = new Error('taken'); err.code = 'taken'; throw err; }
       try { await r('rsvpUsers/' + uid).set(pid); } catch (e) { /* 已經寫過（改選項時） */ }
     },
-    async adminSignIn(email, pw) { await auth.signInWithEmailAndPassword(email, pw); },
+    async adminSignIn(email, pw) { return (await auth.signInWithEmailAndPassword(email, pw)).user.uid; },
     async adminSignOut() { await auth.signOut(); },
     async isAdmin(uid) { try { return !!(await r('admins/' + uid).once('value')).val(); } catch (e) { return false; } },
     watchAdmin(cb, onErr) {
@@ -423,7 +423,7 @@ function createDemoBackend() {
       if (!(d.meta || {}).rsvpOpen || (cur && cur.uid !== u) || (mine && mine !== pid)) { const e = new Error('taken'); e.code = 'taken'; throw e; }
       d.rsvp[pid] = { uid: u, join, at: Date.now() }; d.rsvpUsers[u] = pid; save(d);
     },
-    async adminSignIn(email, pw) { if (pw !== '123456') throw new Error('wrong'); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); },
+    async adminSignIn(email, pw) { if (pw !== '123456') throw Object.assign(new Error('wrong'), { code: 'auth/wrong-password' }); admin = true; sessionStorage.setItem('xmas-demo-admin', '1'); authCb && authCb(me()); return 'demo-admin'; },
     async adminSignOut() { admin = false; sessionStorage.removeItem('xmas-demo-admin'); authCb && authCb(me()); },
     async isAdmin(u) { return u === 'demo-admin'; },
     watchAdmin(cb) { return sub(() => { const d = load(); cb({ claims: d.claims || {}, pairs: d.pairs || {}, rsvp: d.rsvp || {} }); }); },
@@ -696,9 +696,20 @@ function AdminLogin({ onDone, onCancel }) {
   useEffect(() => { setTimeout(() => inputRef.current && inputRef.current.focus(), 80); }, []);
   async function submit(e) {
     e.preventDefault(); setBusy(true); setErr('');
-    try { await api.adminSignIn(ADMIN_EMAIL, pin); onDone(); }
+    try {
+      const uid = await api.adminSignIn(ADMIN_EMAIL, pin);
+      if (!(await api.isAdmin(uid))) {
+        await api.adminSignOut();
+        setErr(`密碼正確，但這個帳號還沒登記成主辦方（UID：${uid}）`);
+        return;
+      }
+      onDone();
+    }
     catch (x) {
-      setErr(x && x.code === 'auth/too-many-requests' ? '嘗試太多次，請稍等幾分鐘再試' : '密碼錯誤');
+      const c = (x && x.code) || '';
+      setErr(c === 'auth/too-many-requests' ? '嘗試太多次，請稍等幾分鐘再試'
+        : /wrong-password|invalid-credential|invalid-login|user-not-found/.test(c) ? '密碼錯誤'
+        : '登入失敗：' + (c || (x && x.message)));
       setPin('');
     }
     finally { setBusy(false); }
