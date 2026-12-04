@@ -131,7 +131,7 @@
     .draw-btn:disabled { filter: grayscale(.85); opacity: .55; cursor: not-allowed; }
     .hint { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
     .error-msg { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #FDECEC; color: var(--red-dark); font-size: 13px; line-height: 1.6; }
-    .rsvp-title { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 20px; color: var(--red-dark); text-align: center; }
+    .rsvp-title { font-family: 'Noto Serif TC', serif; font-weight: 900; font-size: 20px; color: var(--red-dark); text-align: center; margin-bottom: 16px; }
     .rsvp-sub { font-size: 13px; color: var(--ink-2); text-align: center; margin: 6px 0 16px; }
     .rsvp-sub b { color: var(--ink); }
     .rsvp-btns { display: flex; gap: 10px; margin-top: 16px; }
@@ -615,8 +615,7 @@ function RsvpCard({ people, settings, mine, onSubmit, goRules, error, busy }) {
   const target = me || picked;
   return (
     <div className="card first">
-      <div className="rsvp-title">今年要一起交換禮物嗎？</div>
-      <div className="rsvp-sub">自由參加，請在 <b>{settings.rsvpDeadline}</b> 告訴我們</div>
+      <div className="rsvp-title">我們一起交換禮物吧！</div>
       {me ? <div className="picked"><div className="picked-name">{me.name}</div></div>
         : <NameSearch people={people} picked={picked} onPick={setPicked} />}
       <div className="rules-row">{Icon.gift(20)} 禮物預算 NT${settings.budgetMin}–{settings.budgetMax}<button className="rules-link" onClick={goRules}>活動辦法 ›</button></div>
